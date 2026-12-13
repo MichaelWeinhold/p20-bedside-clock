@@ -145,3 +145,11 @@ issue 58, and a running timer woke a suspended phone and rang, issue 81.
   leads with what it does and host renders of its three tabs, tied to the fixtures, and
   this file stays the only place the status is kept. Its three follow-ups are filed under
   issue 141.
+
+## Research after daily use
+
+- **A log that survives the power-off and a forced restart.** **Decided** — in ADR 0019:
+  `alarmd` keeps a ring of records on `reserved9`, written before each suspend and
+  power-off, with pstore copied there at the next boot and a panic hook, and
+  `scripts/phone_log.py` decodes it from a TWRP read. Its three follow-ups are filed under
+  issue 171.

@@ -1,7 +1,7 @@
 # 9. A serial shell over USB, and the log in pstore
 
 - **Status:** Accepted; D2 amended for a lost line by issue 55, D3 for the prefix by issue
-  160
+  160, and D3 by ADR 0019 for a log that survives a power-off
 - **Date:** 2026-11-12
 - **Issue:** #15
 - **Amends:** ADR 0002's consequence on the serial console
