@@ -6,6 +6,7 @@ use alarm_core::hardware::{
     Battery, BootReason, Clock, Display, HardwareError, Indicator, Modem, PowerOff, Recovery,
     Settings, Sounds, Speaker, Suspend, Vibrator, WakeAlarm,
 };
+use alarm_core::input::InputEvent;
 use alarm_core::light::Light;
 use alarm_core::ramp::RAMP_OFF;
 use alarm_core::ringer::{Ring, Ringer, show};
@@ -28,6 +29,7 @@ pub const LOCAL_OFFSET_SECONDS: i32 = 3_600;
 pub const BRIGHTNESS: u32 = 2_000;
 pub const RETRY_SECONDS: u64 = 10;
 pub const WOKEN_SECONDS: u64 = 1;
+pub const CABLE_SECONDS: u64 = 1;
 pub const SUSPEND_LEAD_SECONDS: i64 = 5;
 pub const ALARM_HOUR: u8 = 7;
 pub const ALARM_MINUTE: u8 = 0;
@@ -182,6 +184,27 @@ enum Rest {
 pub fn cable_in(battery: &Result<impl Battery, HardwareError>) -> Result<bool, HardwareError> {
     let battery = battery.as_ref().map_err(Clone::clone)?;
     Ok(battery.read()?.status.cable_in())
+}
+
+pub fn watched(
+    battery: &Result<impl Battery, HardwareError>,
+    lit: bool,
+    seconds: u64,
+    mut listen: impl FnMut(u64) -> Result<Option<InputEvent>, HardwareError>,
+) -> Result<Option<InputEvent>, HardwareError> {
+    if !lit {
+        return listen(seconds);
+    }
+    let plugged = cable_in(battery).ok();
+    let mut left = seconds;
+    loop {
+        let slice = left.min(CABLE_SECONDS);
+        let heard = listen(slice)?;
+        left -= slice;
+        if heard.is_some() || left == 0 || cable_in(battery).ok() != plugged {
+            return Ok(heard);
+        }
+    }
 }
 
 fn powered_off(
@@ -553,6 +576,8 @@ pub fn change(before: &Ringer, after: &Ringer) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use alarm_core::alarm::Alarm;
     use alarm_core::battery::{BatteryReading, ChargeStatus, Health, Percent};
     use alarm_core::boot::Boot;
@@ -560,7 +585,7 @@ mod tests {
         BACKGROUND, Face, Field, Frame, Listed, Row, Screen, Size, Target, WARNING, render,
     };
     use alarm_core::hardware::Sounds;
-    use alarm_core::input::{InputEvent, Key};
+    use alarm_core::input::Key;
     use alarm_core::light::LIT_SECONDS;
     use alarm_core::ringer::Outputs;
     use alarm_core::settings::{RECORD_BYTES, SLOT_BYTES, Slot};
@@ -617,6 +642,135 @@ mod tests {
             self.enabled = enabled;
             Ok(())
         }
+    }
+
+    struct Switching {
+        reads: Cell<u32>,
+        after: u32,
+        from: ChargeStatus,
+        to: ChargeStatus,
+    }
+
+    impl Battery for Switching {
+        fn read(&self) -> Result<BatteryReading, HardwareError> {
+            let reads = self.reads.get() + 1;
+            self.reads.set(reads);
+            let status = if reads <= self.after {
+                self.from
+            } else {
+                self.to
+            };
+            steady(status)?.read()
+        }
+
+        fn charger_enabled(&self) -> Result<bool, HardwareError> {
+            Ok(true)
+        }
+
+        fn set_charger_enabled(&mut self, _: bool) -> Result<(), HardwareError> {
+            Ok(())
+        }
+    }
+
+    fn steady(status: ChargeStatus) -> Result<FakeBattery, HardwareError> {
+        Ok(FakeBattery {
+            capacity: Percent::new(60).map_err(|error| HardwareError::Failed {
+                device: "battery",
+                reason: error.to_string(),
+            })?,
+            status,
+            enabled: true,
+        })
+    }
+
+    fn switching(after: u32, from: ChargeStatus, to: ChargeStatus) -> Switching {
+        Switching {
+            reads: Cell::new(0),
+            after,
+            from,
+            to,
+        }
+    }
+
+    #[test]
+    fn pulling_the_cable_while_lit_ends_the_wait_within_a_second() -> Result<(), HardwareError> {
+        let battery = Ok(switching(
+            3,
+            ChargeStatus::Charging,
+            ChargeStatus::Discharging,
+        ));
+        let mut slices = Vec::new();
+        let heard = watched(&battery, true, 40, |seconds| {
+            slices.push(seconds);
+            Ok(None)
+        })?;
+        assert_eq!(heard, None);
+        assert_eq!(slices, vec![1, 1, 1]);
+        Ok(())
+    }
+
+    #[test]
+    fn plugging_the_cable_in_while_lit_ends_the_wait_too() -> Result<(), HardwareError> {
+        let mut slices = Vec::new();
+        watched(
+            &Ok(steady(ChargeStatus::Discharging)?),
+            true,
+            5,
+            |seconds| {
+                slices.push(seconds);
+                Ok(None)
+            },
+        )?;
+        assert_eq!(slices, vec![1; 5]);
+        let battery = Ok(switching(
+            2,
+            ChargeStatus::Discharging,
+            ChargeStatus::Charging,
+        ));
+        let mut slices = Vec::new();
+        watched(&battery, true, 5, |seconds| {
+            slices.push(seconds);
+            Ok(None)
+        })?;
+        assert_eq!(slices, vec![1, 1]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_dark_panel_waits_the_whole_turn_without_reading_the_cable() -> Result<(), HardwareError> {
+        let battery = Ok(switching(
+            0,
+            ChargeStatus::Charging,
+            ChargeStatus::Discharging,
+        ));
+        let mut slices = Vec::new();
+        watched(&battery, false, 40, |seconds| {
+            slices.push(seconds);
+            Ok(None)
+        })?;
+        assert_eq!(slices, vec![40]);
+        assert_eq!(
+            battery.as_ref().map(|battery| battery.reads.get()).ok(),
+            Some(0)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn an_event_while_lit_ends_the_wait_at_once() -> Result<(), HardwareError> {
+        let battery = Ok(switching(
+            100,
+            ChargeStatus::Charging,
+            ChargeStatus::Discharging,
+        ));
+        let mut slices = Vec::new();
+        let heard = watched(&battery, true, 40, |seconds| {
+            slices.push(seconds);
+            Ok((slices.len() == 2).then_some(InputEvent::Lift))
+        })?;
+        assert_eq!(heard, Some(InputEvent::Lift));
+        assert_eq!(slices, vec![1, 1]);
+        Ok(())
     }
 
     #[derive(Default)]

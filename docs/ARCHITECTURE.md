@@ -49,7 +49,8 @@ crates/
   speaker/      the adapter for the speaker: the HAL's DSP init replayed on hifi_misc,
                 the speaker's route set on controlC0, the alarm sound looped on pcmC0D0p
   alarmd/       the binary: opens the adapters, draws the time and the alarms, waits on input
-                until the next minute or until the panel is due off, saves a changed list
+                until the next minute or until the panel is due off, redraws within a
+                second of the cable going in or out while lit (issue 181), saves a changed list
                 as the panel goes off, suspends while it is off and Power is quiet, stays
                 awake instead for a wake due within 5 s (issue 117), powers off after the
                 window off the cable, starts dark on a boot by the alarm, boots the
