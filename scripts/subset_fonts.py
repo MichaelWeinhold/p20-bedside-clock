@@ -32,6 +32,7 @@ ICONS: Final[Mapping[str, int]] = {
     "hourglass_empty": 0xE88B,
     "settings": 0xE8B8,
     "battery_android_0": 0xF30D,
+    "bolt": 0xEA0B,
     "power_settings_new": 0xF8C7,
     "light_mode": 0xE518,
     "add": 0xE145,

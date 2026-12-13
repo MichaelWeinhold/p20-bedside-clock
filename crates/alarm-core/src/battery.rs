@@ -148,27 +148,30 @@ impl Level {
 pub struct Gauge {
     pub level: Level,
     pub capacity: Option<Percent>,
+    pub cable_in: bool,
 }
 
 impl Gauge {
     pub const UNREAD: Self = Self {
         level: Level::Low,
         capacity: None,
+        cable_in: false,
     };
 
     #[must_use]
-    pub fn of(capacity: Percent, limit: ChargeLimit) -> Self {
+    pub fn of(capacity: Percent, status: ChargeStatus, limit: ChargeLimit) -> Self {
         Self {
             level: Level::of(capacity, limit),
             capacity: Some(capacity),
+            cable_in: status.cable_in(),
         }
     }
 
     #[must_use]
     pub fn read(battery: &impl Battery, limit: ChargeLimit) -> Self {
-        battery
-            .read()
-            .map_or(Self::UNREAD, |reading| Self::of(reading.capacity, limit))
+        battery.read().map_or(Self::UNREAD, |reading| {
+            Self::of(reading.capacity, reading.status, limit)
+        })
     }
 }
 
@@ -379,8 +382,28 @@ mod tests {
             Gauge {
                 level: Level::Middle,
                 capacity: Some(Percent::new(57)?),
+                cable_in: false,
             }
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_gauge_is_on_the_cable_while_charging_full_or_held_at_the_limit()
+    -> Result<(), BatteryError> {
+        for (status, cable_in) in [
+            (ChargeStatus::Charging, true),
+            (ChargeStatus::Full, true),
+            (ChargeStatus::NotCharging, true),
+            (ChargeStatus::Discharging, false),
+        ] {
+            let battery = FakeBattery::new(80, status, false)?;
+            assert_eq!(
+                Gauge::read(&battery, ChargeLimit::DEFAULT).cable_in,
+                cable_in,
+                "{status:?}"
+            );
+        }
         Ok(())
     }
 
@@ -392,6 +415,7 @@ mod tests {
         );
         assert_eq!(Gauge::UNREAD.level, Level::Low);
         assert_eq!(Gauge::UNREAD.capacity, None);
+        assert!(!Gauge::read(&FakeBattery::unreadable(Some(true)), ChargeLimit::DEFAULT).cable_in);
     }
 
     #[test]

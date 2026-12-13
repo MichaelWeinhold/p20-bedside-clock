@@ -48,6 +48,8 @@ const LABEL_GAP_UNITS: usize = 2;
 const DAY_UNITS: usize = 3;
 const DIAGONAL_PER_MILLE: usize = 707;
 const BATTERY_UNITS: usize = 14;
+const BOLT_UNITS: usize = 8;
+const BOLT_SLOT_UNITS: usize = 6;
 const ICON_EM: usize = 960;
 const BARS: [usize; 3] = [150, 359, 568];
 const BAR_WIDTH: usize = 164;
@@ -347,10 +349,13 @@ fn layout(size: Size) -> Option<Layout> {
     let unit = size.width * 9 / 10 / UNITS_ACROSS;
     let alarm_unit = unit / 2;
     let status_unit = (unit / 8).max(1);
-    let status_width =
-        (FIGURES * (DIGIT_UNITS + 1) + PERCENT_UNITS + SYMBOL_GAP_UNITS + SYMBOL_UNITS)
-            * status_unit
-            + unit;
+    let status_width = (FIGURES * (DIGIT_UNITS + 1)
+        + PERCENT_UNITS
+        + BOLT_SLOT_UNITS
+        + SYMBOL_GAP_UNITS
+        + SYMBOL_UNITS)
+        * status_unit
+        + unit;
     let tab_unit = alarm_unit / 2;
     let bar_height = (TAB_UNITS + 2 * TAB_MARGIN_UNITS) * tab_unit;
     let height = DIGIT_HEIGHT_UNITS * unit;
@@ -879,10 +884,22 @@ fn battery_symbol(
         let right = em(left2, bar + BAR_WIDTH, size);
         frame.fill(left, top, right - left, bottom - top, colour);
     }
+    let slot = if gauge.cable_in {
+        centred(
+            frame,
+            Icon::Bolt,
+            (2 * x - BOLT_SLOT_UNITS * unit, middle2),
+            BOLT_UNITS * unit,
+            Ink::Flat(colour),
+        );
+        BOLT_SLOT_UNITS
+    } else {
+        0
+    };
     let Some(capacity) = gauge.capacity else {
         return;
     };
-    let sign = x - (SYMBOL_GAP_UNITS + PERCENT_UNITS) * unit;
+    let sign = x - (SYMBOL_GAP_UNITS + slot + PERCENT_UNITS) * unit;
     percent_sign(frame, sign, y, unit, colour);
     let figures: Vec<u8> = capacity
         .value()
@@ -1910,7 +1927,7 @@ pub fn target(
 
 #[cfg(test)]
 mod tests {
-    use super::sample::{self, charged, face, listed, timer, weekend};
+    use super::sample::{self, charged, face, listed, plugged, timer, weekend};
     use super::*;
     use crate::time::Weekday;
     use std::collections::HashSet;
@@ -2859,6 +2876,75 @@ mod tests {
                 .count();
             assert!(mixed * 1_000 < rest.len());
         }
+        Ok(())
+    }
+
+    fn changed(before: &Frame, after: &Frame) -> Vec<(usize, usize, Colour)> {
+        (0..PANEL.height)
+            .flat_map(|y| {
+                before
+                    .row(y)
+                    .iter()
+                    .zip(after.row(y))
+                    .enumerate()
+                    .filter(|(_, (was, now))| was != now)
+                    .map(move |(x, (_, &now))| (x, y, now))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn on_the_cable_a_bolt_shows_between_the_figures_and_the_battery() -> Outcome {
+        let layout = layout(PANEL).ok_or("the panel has a layout")?;
+        let (x, y) = layout.symbol;
+        let unit = layout.status_unit;
+        let half = BOLT_UNITS * unit / 2;
+        let centre = x - BOLT_SLOT_UNITS * unit / 2;
+        let middle = y + DIGIT_HEIGHT_UNITS * unit / 2;
+        for (level, colour) in [(Level::Middle, FOREGROUND), (Level::Low, WARNING)] {
+            let gauge = |cable_in| Gauge {
+                level,
+                capacity: None,
+                cable_in,
+            };
+            let bolt = changed(
+                &render(PANEL, &face(true, false, gauge(false))?),
+                &render(PANEL, &face(true, false, gauge(true))?),
+            );
+            assert!(bolt.len() > 100, "{level:?}");
+            assert!(bolt.iter().all(|&(bx, by, lit)| {
+                bx.abs_diff(centre) <= half
+                    && by.abs_diff(middle) <= half
+                    && bx < x
+                    && blended(lit, colour)
+            }));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_bolt_moves_the_figures_left_and_leaves_the_battery_and_the_screen_alone() -> Outcome {
+        let layout = layout(PANEL).ok_or("the panel has a layout")?;
+        let off = render(PANEL, &face(true, false, charged(57)?)?);
+        let on = render(PANEL, &face(true, false, plugged(57)?)?);
+        let moved = changed(&off, &on);
+        assert_ne!(moved, []);
+        assert!(
+            moved
+                .iter()
+                .all(|&(x, y, _)| x < layout.symbol.0 && y < PANEL.height / 10)
+        );
+        let left = |frame: &Frame| {
+            lit(frame)
+                .iter()
+                .filter(|&&(x, y, _)| x > PANEL.width / 2 && y < 130)
+                .map(|&(x, _, _)| x)
+                .min()
+        };
+        assert_eq!(
+            left(&off).zip(left(&on)).map(|(was, now)| was - now),
+            Some(BOLT_SLOT_UNITS * layout.status_unit)
+        );
         Ok(())
     }
 

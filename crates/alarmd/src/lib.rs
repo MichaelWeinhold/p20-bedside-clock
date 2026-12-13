@@ -1026,7 +1026,15 @@ mod tests {
             display.shown,
             [render(
                 SIZE,
-                &face(20, 37, Gauge::of(Percent::new(55)?, ChargeLimit::DEFAULT))?
+                &face(
+                    20,
+                    37,
+                    Gauge::of(
+                        Percent::new(55)?,
+                        ChargeStatus::Discharging,
+                        ChargeLimit::DEFAULT
+                    )
+                )?
             )]
         );
         Ok(())
