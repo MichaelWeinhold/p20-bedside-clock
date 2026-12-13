@@ -2807,3 +2807,17 @@ before the copy, with nothing written; a reseat brought it back.
 the percentage and the battery. Pulled, the bolt stayed until a touch redrew the panel,
 and then it was gone: the face reads the cable when it draws, and a pull alone draws
 nothing.
+
+## 2026-12-13 — a redraw within a second of the cable, for issue 181
+
+**`alarmd` at `8c833db` is 700248 bytes**, sha256
+`d218997b9313d95b341c92ff7dfae2ab77a980518cb949f3ce6b4c6c5e24226e`. From TWRP it was
+copied over `/init` on `system`, replacing issue 175's `0236f73f…b8cf`, kept at
+`~/Local/p20-backups/init-alarmd-0236f73f-before-181`. `init.rom` still hashed
+`e8e2768e…78ef`, `misc`'s first 32 bytes were zeroed, and the RTC read 1797191751 against
+the Mac's 1797191779, before `adb reboot` at 19:56:20 UTC. The phone was absent from USB
+in TWRP until the cable was reseated, with nothing written.
+
+**The operator read the bolt follow the cable.** With the panel lit, pulling the cable
+took the bolt off and plugging it in brought it back, each without a touch; with the panel
+dark, the next lit frame showed the cable as it was.
