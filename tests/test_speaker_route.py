@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-from speaker_route import MIXER_PATHS, RouteError, debugfs_reader, main, route
+from speaker_route import IMAGE, MIXER_PATHS, RouteError, debugfs_reader, main, route
 
 MIXER: bytes = b"""<mixer>
   <!-- These are commonly used control sequences -->
@@ -94,3 +94,7 @@ def test_a_missing_debugfs_or_image_is_named(tmp_path: Path) -> None:
     debugfs.write_bytes(b"")
     with pytest.raises(RouteError, match=r"odm\.img is missing"):
         debugfs_reader(debugfs)(tmp_path / "odm.img", MIXER_PATHS)
+
+
+def test_odm_image_sits_under_local_p20_backups() -> None:
+    assert IMAGE.parent == Path.home() / "Local" / "p20-backups"

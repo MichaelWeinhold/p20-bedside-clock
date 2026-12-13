@@ -36,7 +36,7 @@ ours is written there. No ramdisk is involved, and `skip_initramfs` is harmless.
 
 ### D2. The first try renames the ROM's `/init` and puts ours in its place
 
-From TWRP, with `system` backed up under `~/p20-backups/` first: mount `system`, rename
+From TWRP, with `system` backed up under `~/Local/p20-backups/` first: mount `system`, rename
 `/init` to `/init.rom`, push the probe as `/init` with mode 0755, and reboot. The probe
 writes its marker to `/dev/kmsg` and reboots into recovery; the marker is read from
 `/sys/fs/pstore` in TWRP, and `/init.rom` is renamed back. The ROM's other files stay on

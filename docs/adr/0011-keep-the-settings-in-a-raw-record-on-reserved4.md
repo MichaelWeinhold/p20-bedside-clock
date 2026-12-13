@@ -45,7 +45,7 @@ rule 6). A partition of any other size is `HardwareError`, so a phone with anoth
 partition table is never written.
 
 `reserved5` (`mmcblk0p15`, the same size, also zero) is the fallback, and is backed up
-beside `reserved4` under `~/p20-backups/`.
+beside `reserved4` under `~/Local/p20-backups/`.
 
 ### D2. The record is two 4 KiB slots, each with a sequence number and a CRC
 
@@ -119,7 +119,7 @@ is valid when its magic, version, length and CRC all hold.
 
 ### D4. The rollback to stock writes the backup back
 
-`~/p20-backups/reserved4-mmcblk0p14-stock.img`, all zeros, goes back with `dd` from TWRP.
+`~/Local/p20-backups/reserved4-mmcblk0p14-stock.img`, all zeros, goes back with `dd` from TWRP.
 The ROM never read the partition, so even a record left on it costs the ROM nothing.
 `fastboot` and everything before it are not touched, and `reserved4` is not on ADR 0005,
 D4's hard-brick list. ADR 0006, D4's read-only `system` stands.

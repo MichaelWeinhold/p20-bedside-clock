@@ -63,7 +63,7 @@ step 4 is that command, which also holds the radio off if anything had turned it
 
 The boot writes the `modemnvm_*` partitions through the kernel's `bsp_blk`. None is on ADR
 0005, D4's hard-brick list; their roles are recorded and all eight modem partitions are
-backed up under `~/p20-backups/`.
+backed up under `~/Local/p20-backups/`.
 
 **The boot goes into `alarmd` only once the debug `/init` has done it** and a suspend under
 our `/init` is read under 8 mA. Then ADR 0010's first rejected alternative is reopened in

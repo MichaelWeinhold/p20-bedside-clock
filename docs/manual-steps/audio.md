@@ -22,7 +22,7 @@ in [phone.md](phone.md), and keep ours as `/init.ours`. Then, on the Mac:
 cargo build --release --target aarch64-unknown-linux-musl -p dsp-recorder
 uv run python scripts/dsp_init.py                      # out/dsp-init.bin, two recordings that agree
 uv run python scripts/speaker_route.py \
-  --image ~/p20-backups/odm-mmcblk0p44-2026-11-21.img  # out/speaker-route.tsv
+  --image ~/Local/p20-backups/odm-mmcblk0p44-2026-11-21.img  # out/speaker-route.tsv
 ```
 
 ⚠️ `audioserver` starts after the HAL: the HAL opens `/dev/hifi_misc` only once

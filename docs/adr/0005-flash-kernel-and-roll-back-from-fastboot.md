@@ -15,7 +15,7 @@ monitor does with a boot that is not Android's. The readings, all of 2026-11-11,
 
 The bootloader is `Chipset-chicago9.1.0.6(1GA4)_FASTBOOT`, both lock states `UNLOCKED`.
 `recovery_ramdisk` holds TWRP 3.7.0_9-0. The stock image of `kernel` is backed up at
-`~/p20-backups/kernel-mmcblk0p31-stock.img`, sha256
+`~/Local/p20-backups/kernel-mmcblk0p31-stock.img`, sha256
 `fe6e372eaf56b4358905443e3c475bde05851d7acd1cadbce395a376b4986a84`.
 
 ## Decisions
@@ -50,8 +50,8 @@ its reboot are one. The command is in `docs/manual-steps/phone.md`, *Fastboot*.
 ### D3. The rollback is the stock image written back, and it has been run
 
 ```bash
-shasum -a 256 ~/p20-backups/kernel-mmcblk0p31-stock.img
-fastboot flash kernel ~/p20-backups/kernel-mmcblk0p31-stock.img reboot
+shasum -a 256 ~/Local/p20-backups/kernel-mmcblk0p31-stock.img
+fastboot flash kernel ~/Local/p20-backups/kernel-mmcblk0p31-stock.img reboot
 adb root
 adb shell sha256sum /dev/block/mmcblk0p31
 ```
@@ -92,7 +92,7 @@ Neither is the bootloader ever relocked — `flashing lock`, `oem lock` or anyth
 that relocks — since a locked bootloader with a modified image may refuse to boot and to
 unlock again. A partition whose place in the boot chain is not yet known is read and its
 role recorded in `docs/device-history/phone.md` before it is written. Every partition is
-backed up off the repository before its first write, and `~/p20-backups/` is never
+backed up off the repository before its first write, and `~/Local/p20-backups/` is never
 deleted. An image is still written only after D1's sha256 and size check.
 
 ### D5. The boot-fail monitor counts only what raises an error

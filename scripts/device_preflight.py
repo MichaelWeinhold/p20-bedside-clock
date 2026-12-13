@@ -43,7 +43,7 @@ class Backup:
 
 
 STOCK: Final = Backup(
-    Path.home() / "p20-backups" / "kernel-mmcblk0p31-stock.img",
+    Path.home() / "Local" / "p20-backups" / "kernel-mmcblk0p31-stock.img",
     "fe6e372eaf56b4358905443e3c475bde05851d7acd1cadbce395a376b4986a84",
 )
 
