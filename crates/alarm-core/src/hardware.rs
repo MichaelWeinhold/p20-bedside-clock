@@ -95,6 +95,12 @@ pub trait Settings {
     fn save(&mut self, slot: Slot, bytes: &[u8; SLOT_BYTES]) -> Result<(), HardwareError>;
 }
 
+pub trait LogStore {
+    fn blocks(&self) -> u64;
+    fn read(&mut self, block: u64, bytes: &mut [u8]) -> Result<(), HardwareError>;
+    fn write(&mut self, block: u64, bytes: &[u8]) -> Result<(), HardwareError>;
+}
+
 pub trait Modem {
     fn boot(&mut self) -> Result<(), HardwareError>;
     fn radio_off(&mut self) -> Result<(), HardwareError>;

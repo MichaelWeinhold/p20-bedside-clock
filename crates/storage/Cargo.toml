@@ -1,6 +1,6 @@
 [package]
 name = "storage"
-description = "The settings adapter over the raw reserved4 partition: its first 8192 bytes, written a slot at a time, flushed and read back"
+description = "The adapters over raw partitions: the settings on reserved4, its first 8192 bytes written a slot at a time, flushed and read back; and the log ring on reserved9, in 4 KiB blocks, each write flushed"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
