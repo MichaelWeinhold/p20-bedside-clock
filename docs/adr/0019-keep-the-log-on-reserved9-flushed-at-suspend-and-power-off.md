@@ -83,7 +83,8 @@ before its first write.
 
 The partition is a ring of 4 KiB blocks. A record starts on a block, and runs on to as
 many blocks as it needs; the next record starts on the block after it, and the ring wraps
-at the end. A record is little-endian:
+at the end: a record that would run past the last block starts at block 0 instead, so no
+record is split. A record is little-endian:
 
 | Offset | Bytes | Field |
 |---|---|---|
@@ -99,7 +100,8 @@ at the end. A record is little-endian:
 The rest of its last block is zero. A boot finds where to write by walking the records
 from block 0 by their lengths and taking the valid one with the highest sequence; a
 record that is not valid ends the walk, and the blocks after it are scanned for the next
-magic. An all-zero partition is empty, a known state. The encoding, the CRC and the walk
+magic. The first valid record older than the newest found so far ends the scan: past the
+head lies only the lap before. An all-zero partition is empty, a known state. The encoding, the CRC and the walk
 are in `alarm-core`, tested on the host with fakes (architecture rule 1); the adapter only
 reads and writes blocks, and calls `fsync` after each record.
 

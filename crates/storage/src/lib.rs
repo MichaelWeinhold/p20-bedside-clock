@@ -8,6 +8,9 @@ use pid1::block::{BLOCKS, partition};
 
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 mod linux;
+mod log;
+
+pub use log::{LOG_PARTITION, LOG_SIZE, LogPartition};
 
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 use linux::uncached;
@@ -22,28 +25,47 @@ fn uncached(_file: &File) -> io::Result<()> {
     Ok(())
 }
 
-fn failed(error: &io::Error) -> HardwareError {
+fn failed_on(name: &'static str, error: &io::Error) -> HardwareError {
     if error.kind() == io::ErrorKind::NotFound {
-        HardwareError::Absent(PARTITION)
+        HardwareError::Absent(name)
     } else {
         HardwareError::Failed {
-            device: PARTITION,
+            device: name,
             reason: error.to_string(),
         }
     }
 }
 
-fn found(blocks: &Path) -> Result<String, HardwareError> {
-    fs::read_dir(blocks)
-        .map_err(|error| failed(&error))?
+fn failed(error: &io::Error) -> HardwareError {
+    failed_on(PARTITION, error)
+}
+
+fn opened(
+    blocks: &Path,
+    devices: &Path,
+    name: &'static str,
+    size: u64,
+) -> Result<File, HardwareError> {
+    let node = fs::read_dir(blocks)
+        .map_err(|error| failed_on(name, &error))?
         .flatten()
-        .find_map(|entry| {
-            partition(
-                &fs::read_to_string(entry.path().join("uevent")).ok()?,
-                PARTITION,
-            )
-        })
-        .ok_or(HardwareError::Absent(PARTITION))
+        .find_map(|entry| partition(&fs::read_to_string(entry.path().join("uevent")).ok()?, name))
+        .ok_or(HardwareError::Absent(name))?;
+    let mut file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(devices.join(node))
+        .map_err(|error| failed_on(name, &error))?;
+    let length = file
+        .seek(SeekFrom::End(0))
+        .map_err(|error| failed_on(name, &error))?;
+    if length != size {
+        return Err(HardwareError::Failed {
+            device: name,
+            reason: format!("{length} bytes, not {size}"),
+        });
+    }
+    Ok(file)
 }
 
 #[derive(Debug)]
@@ -55,21 +77,7 @@ impl Partition {
     }
 
     pub fn find(blocks: &Path, devices: &Path) -> Result<Self, HardwareError> {
-        let mut file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(devices.join(found(blocks)?))
-            .map_err(|error| failed(&error))?;
-        let size = file
-            .seek(SeekFrom::End(0))
-            .map_err(|error| failed(&error))?;
-        if size != SIZE {
-            return Err(HardwareError::Failed {
-                device: PARTITION,
-                reason: format!("{size} bytes, not {SIZE}"),
-            });
-        }
-        Ok(Self(file))
+        opened(blocks, devices, PARTITION, SIZE).map(Self)
     }
 
     fn read_at(&mut self, offset: u64, bytes: &mut [u8]) -> io::Result<()> {
