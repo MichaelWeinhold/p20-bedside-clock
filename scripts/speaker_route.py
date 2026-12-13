@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 
 DEBUGFS: Final = Path("/opt/homebrew/opt/e2fsprogs/sbin/debugfs")
-IMAGE: Final = Path.home() / "p20-backups" / "odm-mmcblk0p44-2026-11-21.img"
+IMAGE: Final = Path.home() / "Local" / "p20-backups" / "odm-mmcblk0p44-2026-11-21.img"
 MIXER_PATHS: Final = PurePosixPath("/etc/audio/hissc/mixer_paths_anne.xml")
 ROUTE: Final = "media-speaker"
 OUT: Final = Path("out/speaker-route.tsv")

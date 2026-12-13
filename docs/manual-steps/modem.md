@@ -3,7 +3,7 @@
 **State.** `alarmd` boots the modem at start, on a thread of its own, and turns its radio
 off; a suspend under it reads `modem:0`, on the cable and off it. The boot writes the
 `modemnvm_*` partitions through the kernel; all eight modem partitions are backed up under
-`~/p20-backups/*-2026-11-19.img`, and their roles are in
+`~/Local/p20-backups/*-2026-11-19.img`, and their roles are in
 [docs/device-history/phone.md](../device-history/phone.md), *the deep-sleep votes*.
 → ADR 0012, D3.
 

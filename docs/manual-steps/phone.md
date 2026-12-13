@@ -7,16 +7,16 @@ The bootloader is unlocked. The boot image lives in the partition named `kernel`
 `system` (`mmcblk0p52`), from TWRP. → ADR 0004 and 0006.
 
 The stock image of `kernel` is backed up off the repository, at
-`~/p20-backups/kernel-mmcblk0p31-stock.img`, with the sha256 below.
+`~/Local/p20-backups/kernel-mmcblk0p31-stock.img`, with the sha256 below.
 
 **Reproduce.** On the phone: *Developer options → USB debugging* on, and the Mac's
 accessory prompt and the phone's debugging prompt both allowed.
 
 ```bash
 adb root
-mkdir -p ~/p20-backups
+mkdir -p ~/Local/p20-backups
 adb exec-out 'dd if=/dev/block/mmcblk0p31 bs=1048576 2>/dev/null' \
-  > ~/p20-backups/kernel-mmcblk0p31-stock.img
+  > ~/Local/p20-backups/kernel-mmcblk0p31-stock.img
 ```
 
 ⚠️ `adb shell su` fails: KernelSU grants `su` only to apps; `adb root` works on this
@@ -28,7 +28,7 @@ build.
 
 ```bash
 adb shell sha256sum /dev/block/mmcblk0p31
-shasum -a 256 ~/p20-backups/kernel-mmcblk0p31-stock.img
+shasum -a 256 ~/Local/p20-backups/kernel-mmcblk0p31-stock.img
 # both: fe6e372eaf56b4358905443e3c475bde05851d7acd1cadbce395a376b4986a84
 ```
 
@@ -83,8 +83,8 @@ expected: the bootloader reports no partition size, so the host checks the size 
 **Roll back.** The same write, with the backup:
 
 ```bash
-uv run python scripts/device_preflight.py ~/p20-backups/kernel-mmcblk0p31-stock.img
-timeout 120 fastboot flash kernel ~/p20-backups/kernel-mmcblk0p31-stock.img reboot
+uv run python scripts/device_preflight.py ~/Local/p20-backups/kernel-mmcblk0p31-stock.img
+timeout 120 fastboot flash kernel ~/Local/p20-backups/kernel-mmcblk0p31-stock.img reboot
 adb wait-for-device && adb root
 adb shell sha256sum /dev/block/mmcblk0p31
 # both: fe6e372eaf56b4358905443e3c475bde05851d7acd1cadbce395a376b4986a84
@@ -98,7 +98,7 @@ Volume Up and Power together; it works from eRecovery too. `adb devices` lists i
 
 ⚠️ `adb reboot recovery` from the ROM leaves `boot-recovery` in `misc`'s bootloader control
 block, and every boot then starts TWRP. Clear its 32-byte command field from TWRP; `misc`
-(`mmcblk0p20`) is backed up at `~/p20-backups/misc-mmcblk0p20-boot-recovery.img`:
+(`mmcblk0p20`) is backed up at `~/Local/p20-backups/misc-mmcblk0p20-boot-recovery.img`:
 
 ```bash
 adb shell 'dd if=/dev/zero of=/dev/block/by-name/misc bs=32 count=1'
@@ -110,7 +110,7 @@ adb reboot
 recovery mode loads one, from `recovery_ramdisk`. → ADR 0006.
 
 **Our `/init` on `system`.** From TWRP; `system` (`mmcblk0p52`) is backed up at
-`~/p20-backups/system-mmcblk0p52-stock.img`, 3909091328 bytes, sha256
+`~/Local/p20-backups/system-mmcblk0p52-stock.img`, 3909091328 bytes, sha256
 `4d61f9e3a12ddcba2fdd425b5661510aa604c254ae5d33353d2ce5c525412047`. → ADR 0006, D2 and D3.
 
 ```bash

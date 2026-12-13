@@ -82,7 +82,7 @@ partition table (`ptable`), `vrl`, `vrl_backup`, `fastboot`, `nvme` or `oeminfo`
 writing it**, and record the role there.
 
 **Back up a partition off the repository before its first write**, under
-`~/p20-backups/`, and never delete a backup there. → `docs/SECURITY.md`, *Bricking*.
+`~/Local/p20-backups/`, and never delete a backup there. → `docs/SECURITY.md`, *Bricking*.
 
 **Leave `kernel` stock and put the image's `/init` on `system`**; the bootloader loads no
 ramdisk from `kernel`, and there is no `boot`. → ADR 0006.

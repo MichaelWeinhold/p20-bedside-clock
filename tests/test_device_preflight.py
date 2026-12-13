@@ -7,6 +7,7 @@ import pytest
 
 from device_preflight import (
     PARTITION,
+    STOCK,
     Answer,
     Backup,
     Fastboot,
@@ -211,3 +212,7 @@ def test_the_runner_fails_without_fastboot(tmp_path: Path) -> None:
 def test_the_reset_fails_without_libusb(tmp_path: Path) -> None:
     with pytest.raises(PreflightError, match="brew install libusb"):
         libusb_reset(tmp_path / "libusb-1.0.dylib")
+
+
+def test_stock_backup_sits_under_local_p20_backups() -> None:
+    assert STOCK.path.parent == Path.home() / "Local" / "p20-backups"
