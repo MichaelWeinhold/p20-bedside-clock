@@ -2791,3 +2791,19 @@ of 12, the ring's two-tap bin, and a scroll of the sound list; the host's
 `face-sheet-scrolled.txt`, `face-timer-scrolled.txt` and
 `face-settings-sounds-scrolled.txt` cover their frames. What still reads dated goes to
 issue 158.
+
+## 2026-12-13 — a bolt beside the battery while the cable is in, for issue 175
+
+**`alarmd` at `1e8e487` is 699896 bytes**, sha256
+`0236f73fabba1ecdc9d6e29a7be2662ef3878f535e460b0d7866666288b0b8cf`. From TWRP it was
+copied over `/init` on `system`, replacing issues 145 to 148's `e02c9725…dc7b`, kept at
+`~/Local/p20-backups/init-alarmd-e02c9725-before-175`; the backups have moved from
+`~/p20-backups/` to `~/Local/p20-backups/`. `init.rom` still hashed `e8e2768e…78ef`,
+`misc`'s first 32 bytes were zeroed, and the RTC read 1797190964 against the Mac's
+1797190993, before `adb reboot` at 19:43:18 UTC. The cable dropped off USB twice in TWRP
+before the copy, with nothing written; a reseat brought it back.
+
+**The operator read the bolt on the screen.** With the cable in, the bolt showed between
+the percentage and the battery. Pulled, the bolt stayed until a touch redrew the panel,
+and then it was gone: the face reads the cable when it draws, and a pull alone draws
+nothing.

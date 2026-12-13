@@ -141,6 +141,9 @@ vibration row, eighteen icons in 3 712 bytes.
 **Amended by issue 135**: `trending_up` joins the subset for the settings screen's
 ramp-up row, 22 icons in 4 124 bytes.
 
+**Amended by issue 175**: `bolt` joins the subset, drawn between the battery's percentage
+and its outline while the cable is in, 23 icons in 4 212 bytes.
+
 ### D4. The subsets are made by a host script, `scripts/subset_fonts.py`
 
 It instances and subsets with `fontTools`, a dev dependency by ADR 0001, D7, from the

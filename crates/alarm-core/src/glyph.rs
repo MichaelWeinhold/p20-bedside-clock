@@ -10,6 +10,7 @@ pub(crate) enum Icon {
     Timer,
     Settings,
     Battery,
+    Bolt,
     Power,
     Light,
     Add,
@@ -32,11 +33,12 @@ pub(crate) enum Icon {
 
 impl Icon {
     #[cfg(test)]
-    const ALL: [Self; 22] = [
+    const ALL: [Self; 23] = [
         Self::Alarm,
         Self::Timer,
         Self::Settings,
         Self::Battery,
+        Self::Bolt,
         Self::Power,
         Self::Light,
         Self::Add,
@@ -63,6 +65,7 @@ impl Icon {
             Self::Timer => '\u{e88b}',
             Self::Settings => '\u{e8b8}',
             Self::Battery => '\u{f30d}',
+            Self::Bolt => '\u{ea0b}',
             Self::Power => '\u{f8c7}',
             Self::Light => '\u{e518}',
             Self::Add => '\u{e145}',

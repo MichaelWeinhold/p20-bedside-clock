@@ -2,7 +2,7 @@ use std::fmt;
 
 use super::{Countdown, Face, Listed, Running, Screen};
 use crate::alarm::{Alarm, Weekdays};
-use crate::battery::{BatteryError, ChargeLimit, Gauge, Percent};
+use crate::battery::{BatteryError, ChargeLimit, ChargeStatus, Gauge, Percent};
 use crate::ringer::Outputs;
 use crate::sound::SoundName;
 use crate::time::{TimeError, TimeOfDay, Weekday};
@@ -37,7 +37,19 @@ impl From<BatteryError> for SampleError {
 }
 
 pub fn charged(value: u8) -> Result<Gauge, SampleError> {
-    Ok(Gauge::of(Percent::new(value)?, ChargeLimit::DEFAULT))
+    Ok(Gauge::of(
+        Percent::new(value)?,
+        ChargeStatus::Discharging,
+        ChargeLimit::DEFAULT,
+    ))
+}
+
+pub fn plugged(value: u8) -> Result<Gauge, SampleError> {
+    Ok(Gauge::of(
+        Percent::new(value)?,
+        ChargeStatus::Charging,
+        ChargeLimit::DEFAULT,
+    ))
 }
 
 pub fn listed(
