@@ -30,7 +30,7 @@ use vibrator::LedVibrator;
 use crate::{
     ALARM_HOUR, ALARM_MINUTE, AfterModem, BRIGHTNESS, Booted, Buzz, LOCAL_OFFSET_SECONDS, Lamp,
     Restored, Sleep, booted, cable_in, change, choices, minute, modem_booted, persisted, pulse,
-    recover, rest, restored, sounds_listed, warned,
+    recover, rest, restored, sounds_listed, warned, watched,
 };
 
 const FIRMWARE_POLL: Duration = Duration::from_millis(250);
@@ -259,15 +259,17 @@ pub fn run() -> ! {
             logged(&mut log, line);
         }
         let size = panel.size();
-        let heard = listen(
-            &mut input,
-            rested.wait_seconds,
-            &SystemClock,
-            offset,
-            size,
-            &mut ringer,
-            &mut light,
-        );
+        let heard = watched(&battery, light.lit(), rested.wait_seconds, |seconds| {
+            listen(
+                &mut input,
+                seconds,
+                &SystemClock,
+                offset,
+                size,
+                &mut ringer,
+                &mut light,
+            )
+        });
         answered(&mut log, &before, &mut ringer, &mut settings, &mut saved);
         if input.absent() != absent {
             absent = input.absent();
