@@ -80,6 +80,11 @@ impl Cmdline {
             .map(Self)
             .map_err(|error| failed(CMDLINE_DEVICE, &error))
     }
+
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.0
+    }
 }
 
 impl BootReason for Cmdline {

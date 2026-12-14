@@ -101,6 +101,15 @@ pub trait LogStore {
     fn write(&mut self, block: u64, bytes: &[u8]) -> Result<(), HardwareError>;
 }
 
+pub trait KernelLog {
+    fn read(&mut self) -> Result<Vec<String>, HardwareError>;
+}
+
+pub trait Pstore {
+    fn files(&mut self) -> Result<Vec<(String, Vec<u8>)>, HardwareError>;
+    fn remove(&mut self, name: &str) -> Result<(), HardwareError>;
+}
+
 pub trait Modem {
     fn boot(&mut self) -> Result<(), HardwareError>;
     fn radio_off(&mut self) -> Result<(), HardwareError>;

@@ -32,6 +32,8 @@ crates/
                 by the PMU through its timer trigger (ADR 0013, D1)
   input/        the adapter for the side keys and touch: the evdev nodes, found by name, and
                 the touch firmware the kernel asks for, answered from odm
+  kernel-log/   the adapters for the kernel's own logs: /dev/kmsg read without blocking
+                to its end, and pstore mounted, its files read and removed (ADR 0019, D3)
   modem/        the adapter for the modem: its partitions mounted, teecd started, the boot
                 over his_modem, and the radio off over appvcom (ADR 0012, D3)
   pid1/         what every /init takes from the kernel: mounts, the kernel log, a child
@@ -58,8 +60,9 @@ crates/
                 window off the cable, starts dark on a boot by the alarm, boots the
                 modem with its radio off, pulses the vibrator and sounds the speaker
                 while it rings, each only while its toggle is on, blinks the red LED while the battery is low off the
-                cable, saves a changed list and reboots into recovery when asked, is
-                PID 1
+                cable, saves a changed list and reboots into recovery when asked, writes
+                the log ring at boot, before each suspend, power-off and reboot into
+                recovery, and in a panic (ADR 0019, D3), is PID 1
   init-probe/   a probe /init that runs the charge stop and logs the power nodes
   debug-init/   the debug /init: the ROM's shell on a USB serial gadget (ADR 0009)
   dsp-recorder/ run under the ROM, not in the image: records the audio HAL's ioctls on
@@ -78,7 +81,7 @@ It turns the panel off with `FBIOBLANK` on that descriptor, never by closing it.
 |---|---|
 | `time` | `UnixSeconds`, `TimeOfDay`, `Weekday`, `UtcOffset` — civil time without a tz database |
 | `alarm` | `Alarm`, `Weekdays`, and when an alarm next fires after a given instant |
-| `hardware` | the traits `Clock`, `WakeAlarm`, `Suspend`, `PowerOff`, `Recovery`, `BootReason`, `Vibrator`, `Speaker`, `Sounds`, `Indicator`, `Battery`, `Display`, `Input`, `Settings`, `LogStore`, `Modem`, and `HardwareError` |
+| `hardware` | the traits `Clock`, `WakeAlarm`, `Suspend`, `PowerOff`, `Recovery`, `BootReason`, `Vibrator`, `Speaker`, `Sounds`, `Indicator`, `Battery`, `Display`, `Input`, `Settings`, `LogStore`, `KernelLog`, `Pstore`, `Modem`, and `HardwareError` |
 | `boot` | `Boot`: why the phone started — the alarm, a press, the charger or anything else; only the alarm starts with the panel dark — ADR 0010, D4 |
 | `window` | `Window`: two minutes suspended after the panel goes off, then *power off*, unless an alarm rings or is due within two minutes of the end, or `Ringer::held` holds it for a running timer, or for a paused one, answered as *hold*: suspended with no wake set; the RTC instant to suspend until; `power_on_at`, two minutes before the alarm — ADR 0010, D2 and D3; `alarmd` stays suspended instead on the cable or with the power-off toggle off |
 | `input` | `InputEvent`: a touch at a panel pixel, the finger moved while held, its lift, or a press of `VolumeUp`, `VolumeDown` or `Power` |
@@ -91,6 +94,7 @@ It turns the panel off with `FBIOBLANK` on that descriptor, never by closing it.
 | `ramp` | `Ramp`: one step from 1 up to the volume every length ÷ steps seconds, whole steps from the seconds since the ring began, held at 1 while the clock reads before it; `next_ramp_seconds` the tap cycle |
 | `light` | `Light`: the panel lit by a press for the lit time, 10 s until set, kept lit by a touch or a ringing alarm, off at a press or the timeout — ADR 0008, D2; the ringer hears input only while it is lit; the open `Screen`, back to the alarm screen when the panel goes off or an alarm rings; the volume shown for 3 s after a volume key on a lit panel, gone with the panel; `settling`, the 2 s after each press of Power, in which `alarmd` does not suspend, since a press inside a suspend's entry leaves no press able to wake it (issue 117) |
 | `log_ring` | the log ring of ADR 0019, D2: a `Record` of a `Kind` — boot, pstore, the kernel's log or a panic — framed by magic `P20CLOG\0`, version 1, kind, sequence, UTC seconds or 0, length and CRC-32, padded to whole 4 KiB blocks; `head` walks the ring from block 0 by the records' lengths, steps a block past anything not valid, and stops at the first record older than the newest, which it returns as where the next one goes; `append` writes there, or at block 0 when the record would run past the end, and reads it back; `records` decodes a whole ring read off the phone, oldest first |
+| `journal` | `Journal`: ADR 0019, D3's records on a `LogStore`, from the head `log_ring` finds; a boot record of `reboot_reason` and `normal_reset_type` alone from the command line; a pstore record of every file under its name and size, each file removed only once the record reads back; a kernel record of the `KernelLog` since the last, nothing when there is none, with the count of lines lost wherever the sequence numbers jump; a panic record |
 | `vibration` | `Vibration`: a 1 s pulse every 2 s while the alarm rings, stopped at once by a dismissal; a vibrator that fails is left alone until the next ring |
 | `sound` | `Volume`, its gain in Q16, unity at 15 and 3 dB less a step; `SoundName`: a file name of `A`–`Z`, `a`–`z`, `0`–`9`, `.`, `_` and `-`, at most 64 bytes, starting with a letter or a figure and ending in `.wav`; `Sound`: the chosen sound loaded once into the speaker, and again when the choice changes, a sound that does not load or none chosen leaving the speaker unstarted and the ring on the vibrator alone; the speaker started once at the level the ringer is heard at when an alarm or a timer rings, sent a new volume while it rings, and stopped at a dismissal; a speaker that fails to start is left alone until the next ring |
 | `warning` | `Warning`: the indicator lit while the battery reads at or below the 20 % mark off the cable, cleared otherwise and on a battery that cannot be read; written on the first turn and then only on a change, since a write restarts the PMU's blink; an indicator that fails is left alone until the battery changes — ADR 0013, D2 |

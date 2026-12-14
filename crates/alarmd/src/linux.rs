@@ -1,9 +1,12 @@
 use std::fs::File;
 use std::io::{self, Write};
+use std::panic::{self, PanicHookInfo};
+use std::sync::{Mutex, OnceLock, TryLockError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use alarm_core::hardware::{Display, HardwareError};
+use alarm_core::hardware::{Display, HardwareError, PowerOff, Suspend};
+use alarm_core::journal::Journal;
 use alarm_core::light::Light;
 use alarm_core::ringer::{Ringer, listen};
 use alarm_core::settings::Choices;
@@ -17,29 +20,87 @@ use clock::SystemClock;
 use framebuffer::linux::Panel;
 use indicator::RedLed;
 use input::linux::{Answer, EvdevInput, FirmwareLoader};
+use kernel_log::{Kmsg, PstoreFiles};
 use modem::linux::Balong;
 use pid1::kmsg;
 use pid1::linux::{into_recovery, mounted};
 use power::Cmdline;
 use power::linux::{PoweroffAlarm, RecoveryReboot};
 use speaker::linux::{AlarmSounds, AlsaSpeaker};
-use storage::Partition;
+use storage::{LogPartition, Partition};
 use suspend::{SysfsSuspend, SysfsWakeAlarm};
 use vibrator::LedVibrator;
 
 use crate::{
-    ALARM_HOUR, ALARM_MINUTE, AfterModem, BRIGHTNESS, Booted, Buzz, LOCAL_OFFSET_SECONDS, Lamp,
-    Restored, Sleep, booted, cable_in, change, choices, minute, modem_booted, persisted, pulse,
-    recover, rest, restored, sounds_listed, warned, watched,
+    ALARM_HOUR, ALARM_MINUTE, AfterModem, BRIGHTNESS, Booted, Buzz, Flushing, LOCAL_OFFSET_SECONDS,
+    Lamp, Restored, Sleep, booted, cable_in, change, choices, journal_flushed, journal_panicked,
+    journal_started, minute, modem_booted, persisted, pulse, recover, rest, restored,
+    sounds_listed, warned, watched,
 };
 
 const FIRMWARE_POLL: Duration = Duration::from_millis(250);
 const INPUT_RETRY: Duration = Duration::from_secs(1);
 
+type Ring = Journal<LogPartition, Kmsg>;
+
+static JOURNAL: OnceLock<Mutex<Ring>> = OnceLock::new();
+
 fn logged(log: &mut Option<File>, line: &str) {
     if let Some(file) = log {
         let _ = file.write_all(line.as_bytes());
     }
+}
+
+fn journaled(write: impl FnOnce(&mut Ring) -> Vec<String>) {
+    let Some(journal) = JOURNAL.get() else {
+        return;
+    };
+    let lines = match journal.try_lock() {
+        Ok(mut journal) => write(&mut journal),
+        Err(TryLockError::Poisoned(poisoned)) => write(&mut poisoned.into_inner()),
+        Err(TryLockError::WouldBlock) => return,
+    };
+    let mut log = pid1::linux::kmsg().ok();
+    for line in &lines {
+        logged(&mut log, line);
+    }
+}
+
+fn flushed() {
+    journaled(|journal| journal_flushed(journal, &SystemClock).into_iter().collect());
+}
+
+fn panicked(info: &PanicHookInfo<'_>) {
+    let message = info.to_string().replace('\n', " ");
+    let mut log = pid1::linux::kmsg().ok();
+    logged(&mut log, &kmsg::line(&message));
+    journaled(|journal| journal_panicked(journal, &SystemClock, &message));
+}
+
+fn journal_opened(log: &mut Option<File>) {
+    let opened = Kmsg::open().and_then(|kernel| Journal::open(LogPartition::open()?, kernel));
+    let mut journal = match opened {
+        Ok(journal) => journal,
+        Err(error) => {
+            logged(log, &kmsg::failure("opening the log ring", &error));
+            return;
+        }
+    };
+    let cmdline = Cmdline::open();
+    if let Err(error) = &cmdline {
+        logged(log, &kmsg::failure("reading the command line", error));
+    }
+    let text = cmdline.as_ref().map_or("", Cmdline::text);
+    let mut pstore = PstoreFiles::mount();
+    for line in &journal_started(&mut journal, &SystemClock, text, &mut pstore) {
+        logged(log, line);
+    }
+    let _ = JOURNAL.set(Mutex::new(journal));
+}
+
+fn recovering(log: &mut Option<File>) -> ! {
+    flushed();
+    into_recovery(log.as_mut())
 }
 
 fn started() -> io::Result<File> {
@@ -108,14 +169,14 @@ fn restoring(log: &mut Option<File>) -> (Result<Partition, HardwareError>, Resto
         Ok(offset) => offset,
         Err(error) => {
             logged(log, &kmsg::failure("reading the UTC offset", &error));
-            into_recovery(log.as_mut())
+            recovering(log)
         }
     };
     let alarm = match TimeOfDay::new(ALARM_HOUR, ALARM_MINUTE) {
         Ok(alarm) => alarm,
         Err(error) => {
             logged(log, &kmsg::failure("reading the alarm time", &error));
-            into_recovery(log.as_mut())
+            recovering(log)
         }
     };
     let mut settings = Partition::open();
@@ -176,14 +237,41 @@ fn answered(
     }
     if ringer.take_recovery() {
         let current = choices(ringer, saved.offset, saved.window_seconds);
-        recover(settings, saved, current, &mut RecoveryReboot, &mut |line| {
+        let mut recovery = Flushing {
+            inner: RecoveryReboot,
+            flush: flushed,
+        };
+        recover(settings, saved, current, &mut recovery, &mut |line| {
             logged(log, line);
         });
     }
 }
 
+fn sleeping(
+    window_seconds: i64,
+    modem: Option<JoinHandle<()>>,
+) -> Sleep<SysfsWakeAlarm, impl Suspend, impl PowerOff> {
+    Sleep {
+        window: Window::lit(window_seconds),
+        wake: SysfsWakeAlarm::open(),
+        suspend: SysfsSuspend::open().map(|suspend| AfterModem {
+            suspend: Flushing {
+                inner: suspend,
+                flush: flushed,
+            },
+            modem,
+        }),
+        power: PoweroffAlarm::open().map(|power| Flushing {
+            inner: power,
+            flush: flushed,
+        }),
+    }
+}
+
 pub fn run() -> ! {
     let mut log = started().ok();
+    panic::set_hook(Box::new(panicked));
+    journal_opened(&mut log);
     let (
         mut settings,
         Restored {
@@ -197,7 +285,7 @@ pub fn run() -> ! {
         Ok(panel) => panel,
         Err(error) => {
             logged(&mut log, &kmsg::failure("opening the panel", &error));
-            into_recovery(log.as_mut())
+            recovering(&mut log)
         }
     };
     if let Err(error) = thread::Builder::new()
@@ -212,12 +300,7 @@ pub fn run() -> ! {
     let modem = modem_started(&mut log);
     let mut light = booting(&mut log, ringer.lit_seconds());
     let mut battery = SysfsBattery::open();
-    let mut sleep = Sleep {
-        window: Window::lit(saved.window_seconds),
-        wake: SysfsWakeAlarm::open(),
-        suspend: SysfsSuspend::open().map(|suspend| AfterModem { suspend, modem }),
-        power: PoweroffAlarm::open(),
-    };
+    let mut sleep = sleeping(saved.window_seconds, modem);
     let mut buzz = buzzing(&mut log);
     let mut lamp = warning(&mut log);
     let mut input = EvdevInput::open();

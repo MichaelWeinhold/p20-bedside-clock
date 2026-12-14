@@ -15,6 +15,7 @@ clock = { path = "../clock" }
 framebuffer = { path = "../framebuffer" }
 indicator = { path = "../indicator" }
 input = { path = "../input" }
+kernel-log = { path = "../kernel-log" }
 modem = { path = "../modem" }
 pid1 = { path = "../pid1" }
 power = { path = "../power" }

@@ -2821,3 +2821,20 @@ in TWRP until the cable was reseated, with nothing written.
 **The operator read the bolt follow the cable.** With the panel lit, pulling the cable
 took the bolt off and plugging it in brought it back, each without a touch; with the panel
 dark, the next lit frame showed the cable as it was.
+
+## 2026-12-14 — the log ring on `reserved9`, for issue 178
+
+**`reserved9` was still zero end to end** before its first write: `PARTNAME=reserved9`,
+`mmcblk0p51`, 14680064 bytes, `cmp` against `/dev/zero` reaching its end first. It was
+streamed to `~/Local/p20-backups/reserved9-mmcblk0p51-2026-12-14.img`, 14680064 bytes,
+sha256 `e86bae8c0598c4ff83c695f467daa4a1e8fa01d57f9140372993366204022a4d`, the same on
+the phone and on the Mac.
+
+**`reserved9`'s role**: unused by the ROM, the bootloader and TWRP; ours, for the log ring
+of ADR 0019.
+
+**`alarmd` with the log ring is 725808 bytes**, sha256
+`11145d89a8ae3f0ea56a4bcce578fc3e0ae51263f6cf5490bf7e9d8053787aa0`. From TWRP it was
+copied over `/init` on `system`, replacing issue 181's `d218997b…226e`, kept at
+`~/Local/p20-backups/init-alarmd-d218997b.bin`. `init.rom` still hashed `e8e2768e…78ef`
+and `misc`'s first 32 bytes were zeroed before `adb reboot`.
