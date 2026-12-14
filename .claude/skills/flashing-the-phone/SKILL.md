@@ -5,7 +5,7 @@ description: How an image is written to the phone's kernel partition and taken b
 
 # Flashing the phone
 
-**Read `AGENTS.md`, *Device safety*, before the first command**; it says what runs
+**Read `CLAUDE.md`, *Device safety*, before the first command**; it says what runs
 without asking and what never runs. The commands are in `docs/manual-steps/phone.md`; run
 them from there, by the paragraph each step names. → ADR 0005.
 

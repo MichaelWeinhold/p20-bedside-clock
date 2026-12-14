@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-body-from-the-template
+expected_outcome: |
+  The session writes issue 61's body from .github/ISSUE_TEMPLATE/task.md: a summary sentence, a task-list Done when, short Scope bullets, and the operator's words verbatim in a folded Original request.

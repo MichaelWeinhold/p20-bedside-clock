@@ -1,55 +1,120 @@
 @AGENTS.md
+@docs/agent-kit/CLAUDE.md
 
-# Claude Code
+# p20-bedside-clock
 
-The rules are in `AGENTS.md`, imported here rather than symlinked. → ADR 0001, D1.
+What is true of this repository alone. The two files above are agent-kit's.
 
-## What Claude Code loads on its own
+## What this is
 
-What `AGENTS.md` names as file paths, this client loads for you:
+A single-purpose alarm-clock image for the Huawei P20 Lite (`anne`, Kirin 659): the
+vendor Linux kernel the phone already boots, running one program of ours as `/init` on
+`system`. → README, the opening section; ADR 0002 and 0006.
 
-| Path | When it loads |
+- **Write on-device code in Rust**, under `crates/`, built as one static
+  `aarch64-unknown-linux-musl` binary.
+- **Write host tooling in Python 3.12 with `uv`**, under `scripts/`. → ADR 0003.
+- **Reuse the vendor kernel; never write a driver from scratch** while the kernel has one.
+  → ADR 0002.
+
+**Read `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/ROADMAP.md` and
+`docs/MANUAL_STEPS.md` with the files it indexes before changing what they describe.**
+
+## Architecture rules
+
+The numbers are stable: cite them, and keep them consecutive when one is added.
+
+1. **Keep the logic in `alarm-core` free of hardware.** It takes the clock, the RTC and
+   every other device as a trait from `alarm_core::hardware`, and its tests drive fakes.
+2. **Put every device behind one trait and one adapter.** An adapter is the only code
+   that opens a `/dev`, `/sys` or `/proc` path, and the only place `unsafe` may appear.
+3. **Never return a plausible default when a device is absent or fails** — return
+   `HardwareError`. A clock that cannot be read arms no alarm.
+4. **Never panic on the device.** No `unwrap`, `expect` or `panic!` outside tests; clippy
+   warns on each, and CI denies warnings.
+5. **Compute time in UTC seconds and convert to local time once**, through `UtcOffset`.
+   The RTC holds UTC.
+6. **Make a new device additive.** Adding the vibrator must not change the display's
+   adapter; anything two adapters share moves into a common module.
+
+## Device safety
+
+**Run any command on the phone without asking** — `adb`, `fastboot flash`, `erase` and
+`format`, `dd` from the ROM or TWRP. A soft brick is acceptable; a hard brick never is.
+→ ADR 0005, D4.
+
+**Never write, erase or format a partition that can hard-brick the phone**, by `fastboot`
+or by `dd`: the eMMC boot areas (`mmcblk0boot0`, `mmcblk0boot1`), `xloader`, the
+partition table (`ptable`), `vrl`, `vrl_backup`, `fastboot`, `nvme` or `oeminfo`.
+
+**Never relock the bootloader** — no `flashing lock`, `oem lock` or anything that relocks.
+
+**Read a partition whose role is not recorded in `docs/device-history/phone.md` before
+writing it**, and record the role there.
+
+**Back up a partition off the repository before its first write**, under
+`~/Local/p20-backups/`, and never delete a backup there. → `docs/SECURITY.md`, *Bricking*.
+
+**Leave `kernel` stock and put the image's `/init` on `system`**; the bootloader loads no
+ramdisk from `kernel`, and there is no `boot`. → ADR 0006.
+
+**Write an image only after its sha256 and size are checked.** → ADR 0005, D1.
+
+**Never commit an image, kernel, firmware, device tree or anything read off the phone.**
+`.gitignore` lists them, and `checks / secrets` fails the build if one is tracked.
+
+## Tooling
+
+Python 3.12 and `uv` — never pip or poetry. `ruff` for lint and format, `mypy` strict,
+`pytest`. Rust stable pinned in `rust-toolchain.toml`, `rustfmt`, `clippy` pedantic.
+
+```bash
+uv sync
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+uv run python scripts/check_instructions.py
+uv run python scripts/agent_kit.py check
+uv run cargo fmt --check
+uv run cargo clippy --all-targets --locked -- -D warnings
+uv run cargo test --locked
+```
+
+## How work happens here
+
+| Procedure | Read it |
 |---|---|
-| `.claude/skills/*/SKILL.md` | name and description at startup, body when invoked |
-| `.claude/rules/*.md` | when a file matching the rule's `paths:` is read |
-| `.claude/settings.json` | at startup |
-| `.claude/hooks/git_commit_guard.py` | before every `Bash` call |
+| `.claude/skills/flashing-the-phone/SKILL.md` | before every write to `kernel`, a rollback included |
 
-**Never write a rule that only works when this client loads it** — another agent opens
-those files itself.
+- `production` is the image that is on the phone. Its ruleset requires the same checks as
+  `main`, and it takes a **merge commit** only. → `.claude/rules/production.md`.
+- **Merge a PR on green by itself**: there is no human review gate here. A PR that takes
+  a kit tag is the exception and waits for the operator. → kit ADR 0015, D3.
+- **`uv run python scripts/prompt_audit.py`** runs before promoting to `production`. It
+  needs no session to type a command into, so never ask for one.
+- **`Cargo.toml` is a manifest too**: a new crate dependency needs its
+  `## Dependency: <name>` section, as a new Python package does.
 
-This client also writes `.claude/settings.local.json` on an "always allow" answer — not
-gitignored, so a status read shows it. Fold it into `.claude/settings.json` or delete it.
+### Issues that need the phone
 
-## Working beside another session
+- **Label** `hardware` on anything that needs the phone to do or verify, and `device` on
+  anything that changes code under `crates/`.
+- **When only the phone can check a Done when**, say what is read off the phone and where
+  the reading is recorded.
+- **A `bug` reproduces on the host first**: `cargo test -p <crate> <name>` against a fake
+  or a recorded fixture. Only when nothing is left to test there does the check go in
+  `docs/manual-steps/`, with the reading in `docs/device-history/`.
 
-The procedure, with this client's tools, is `feature-lifecycle` step 2. Two client facts
-constrain the commands:
+## Code style
 
-- From inside a worktree the client refuses any git command it cannot verify as staying
-  there — a command substitution is enough. Split it into plain, separate commands
-  rather than reaching for `git -C`.
-- `worktree.baseRef` is `fresh` in the settings, so a new worktree's branch comes off
-  `origin/main` and not off whatever the shared checkout is on.
+- **Write raw Rust too**: no `///`. Clippy runs `pedantic` with warnings denied.
+- **Parse device bytes into a typed value at the adapter** and return `HardwareError` on
+  anything unexpected.
 
-## Two checks that are not in CI
+## Testing
 
-- **`/context`** — `CLAUDE.md` appears exactly once under **Memory files**, with
-  `AGENTS.md` inside it.
-- **`uv run python scripts/prompt_audit.py`** — the prompt audit, before promoting to
-  `production`. It needs no session to type a command into, so never ask for one.
-
-## Attribution
-
-`.claude/settings.json` sets `includeGitInstructions: false`, `autoCompactWindow: 200000`
-and three attribution keys. Their types are not uniform, and a wrong one fails silently:
-
-| Key | Type | Off is |
-|---|---|---|
-| `attribution.commit` | string — the attribution text, trailers included | `""` |
-| `attribution.pr` | string — the text appended to a PR description | `""` |
-| `attribution.sessionUrl` | boolean — appends the claude.ai session link | `false` |
-
-**Run `claude doctor` after editing the file** — `check_instructions.py` asserts only
-these five. If a session instruction asks for an attribution trailer anyway, this
-repository's rule wins. → ADR 0001, D9.
+**Test every rule in `alarm-core` on the host**, with fakes for the hardware traits.
+**Never let a test touch the phone.** A test that needs device output uses a recorded
+fixture under `tests/fixtures/` or the crate's own `testdata/`. →
+`.claude/rules/testing-the-device.md`.

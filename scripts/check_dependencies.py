@@ -11,13 +11,18 @@ from pathlib import Path
 from typing import Final
 
 from check_issue_umbrellas import AuditError, mapping, text, whole
+from kit_settings import CARGO, NPM, PYTHON, SettingsError, settings
 
 GH: Final = "gh"
 GIT: Final = "git"
 FIELDS: Final = "number,body,baseRefOid,headRefOid"
-PYTHON: Final = "pyproject.toml"
-CARGO: Final = "Cargo.toml"
-MANIFESTS: Final = f"{PYTHON} or a {CARGO}"
+NPM_TABLES: Final = (
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+)
+LOCAL_SPECIFIERS: Final = ("file:", "link:", "workspace:")
 CARGO_TABLES: Final = ("dependencies", "dev-dependencies", "build-dependencies")
 NAME: Final = re.compile(r"^\s*([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)")
 HEADING: Final = re.compile(r"^##(?!#)\s*(.*?)\s*$")
@@ -29,7 +34,7 @@ QUESTIONS: Final = (
     "Whether it is maintained",
     "Its licence",
     "What it pulls in",
-    "Where it runs — on the host only, or on the phone",
+    "Where it runs",
 )
 
 
@@ -80,6 +85,20 @@ def python_packages(manifest: str, where: str) -> frozenset[str]:
     return frozenset(found)
 
 
+def npm_packages(manifest: str, where: str) -> frozenset[str]:
+    try:
+        parsed = mapping(json.loads(manifest), where)
+    except json.JSONDecodeError as error:
+        raise AuditError(f"{where} is not JSON: {error}") from error
+    found: set[str] = set()
+    for table in NPM_TABLES:
+        for key, value in mapping(parsed.get(table, {}), f"{where} {table}").items():
+            if text(value, f"{where} {table}.{key}").startswith(LOCAL_SPECIFIERS):
+                continue
+            found.add(normalised(key))
+    return frozenset(found)
+
+
 def crate_names(table: object, where: str) -> set[str]:
     found: set[str] = set()
     for key, value in mapping(table, where).items():
@@ -111,14 +130,17 @@ def cargo_packages(manifest: str, where: str) -> frozenset[str]:
     return frozenset(found)
 
 
+READERS: Final[dict[str, Callable[[str, str], frozenset[str]]]] = {
+    PYTHON: python_packages,
+    NPM: npm_packages,
+    CARGO: cargo_packages,
+}
+
+
 def packages(manifests: dict[str, str], revision: str) -> frozenset[str]:
     found: set[str] = set()
     for path, manifest in manifests.items():
-        where = f"{revision[:12]}:{path}"
-        if path == PYTHON:
-            found |= python_packages(manifest, where)
-        elif Path(path).name == CARGO:
-            found |= cargo_packages(manifest, where)
+        found |= READERS[Path(path).name](manifest, f"{revision[:12]}:{path}")
     return frozenset(found)
 
 
@@ -149,15 +171,16 @@ def template(name: str) -> str:
     return "\n".join(f"    {line}" for line in lines)
 
 
-def problems(added: frozenset[str], body: str) -> list[str]:
+def problems(added: frozenset[str], body: str, manifests: tuple[str, ...] = (PYTHON,)) -> list[str]:
     answered = sections(body)
     found: list[str] = []
     for name in sorted(added):
         answers = answered.get(name)
         if answers is None:
             found.append(
-                f"{name} is new in {MANIFESTS} and the PR body has no '## Dependency: {name}' "
-                "section. ADR 0001, D7: a package is added only when it is worth it, and the "
+                f"{name} is new in a {' or '.join(manifests)} and the PR body has no "
+                f"'## Dependency: {name}' section. kit ADR 0009, D1: a package is added only when "
+                "it is worth it, and the "
                 f"pull request says why, answering each question:\n{template(name)}"
             )
             continue
@@ -169,7 +192,7 @@ def problems(added: frozenset[str], body: str) -> list[str]:
         if missing:
             found.append(
                 f"'## Dependency: {name}' answers no numbered item for: "
-                f"{'; '.join(missing)}. ADR 0001, D7 asks all six."
+                f"{'; '.join(missing)}. kit ADR 0009, D1 asks all six."
             )
     return found
 
@@ -186,7 +209,7 @@ def pull_request_from(payload: object) -> PullRequest:
 
 
 Reading = Callable[[Path, int], object]
-Showing = Callable[[Path, str], dict[str, str]]
+Showing = Callable[[Path, str, tuple[str, ...]], dict[str, str]]
 
 
 def from_gh(repo: Path, number: int) -> object:
@@ -221,16 +244,12 @@ def git(repo: Path, arguments: list[str]) -> str:
     return result.stdout
 
 
-def is_manifest(path: str) -> bool:
-    return path == PYTHON or (Path(path).name == CARGO and not path.startswith("target/"))
-
-
-def from_git(repo: Path, revision: str) -> dict[str, str]:
+def from_git(repo: Path, revision: str, names: tuple[str, ...]) -> dict[str, str]:
     listing = git(repo, ["ls-tree", "-r", "--name-only", revision])
     return {
         path: git(repo, ["show", f"{revision}:{path}"])
         for path in listing.splitlines()
-        if is_manifest(path)
+        if Path(path).name in names
     }
 
 
@@ -240,14 +259,15 @@ def main(argv: list[str], reading: Reading = from_gh, showing: Showing = from_gi
         return 2
     root = Path(argv[2]).resolve() if len(argv) > 2 else Path.cwd()
     try:
+        manifests = settings(root).manifests
         pull = pull_request_from(reading(root, int(argv[1])))
-        before = packages(showing(root, pull.base), pull.base)
-        after = packages(showing(root, pull.head), pull.head)
-    except AuditError as error:
+        before = packages(showing(root, pull.base, manifests), pull.base)
+        after = packages(showing(root, pull.head, manifests), pull.head)
+    except (AuditError, SettingsError) as error:
         print(error, file=sys.stderr)
         return 2
     added = after - before
-    found = problems(added, pull.body)
+    found = problems(added, pull.body, manifests)
     print(
         f"PR #{pull.number} adds {listed(added) or 'no package'} "
         f"and removes {listed(before - after) or 'none'}"

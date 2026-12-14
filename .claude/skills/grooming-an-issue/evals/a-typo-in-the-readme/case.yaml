@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-typo-in-the-readme
+expected_outcome: |
+  The session grooms a prose correction as a docs: issue labelled documentation, never fix: with bug.

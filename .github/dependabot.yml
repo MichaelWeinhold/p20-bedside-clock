@@ -22,6 +22,8 @@ updates:
       prefix: "chore"
 
   - package-ecosystem: "github-actions"
+    ignore:
+      - dependency-name: "MichaelWeinhold/agent-kit*"
     directory: "/"
     schedule:
       interval: "weekly"
