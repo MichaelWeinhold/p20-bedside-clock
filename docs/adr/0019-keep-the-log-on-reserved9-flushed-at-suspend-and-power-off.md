@@ -136,13 +136,14 @@ power-off it was going to do anyway. A run's kernel log between two suspends is 
 KiB; the first after a boot is the largest. The ROM's whole boot to a panic held
 202750 bytes of `console-ramoops-0` (*a panic after boot*). **That a boot under `alarmd`
 logs no more than that to its first suspend is assumed**; the first follow-up reads it.
+It did not hold: issue 178 read 401898 bytes.
 Even if every write took a full second at the lit panel's 336 mA, about 30 a day would
 cost 2.8 mAh, 0.12 % of the 2283 mAh battery. **That a write of 200 KiB with its `fsync`
 takes well under 100 ms is assumed**, and read with the first follow-up; at that it is
-under 0.3 mAh a day.
+under 0.3 mAh a day. Issue 178 read about 35 ms for 392 KiB with its `sync`.
 
-**Wear.** About ten boots a day under ADR 0010 at 200 KiB, and about 30 suspends at a
-few KiB, write about 2 MiB a day, so the ring wraps in about a week. A pstore record of a
+**Wear.** About ten boots a day under ADR 0010 at 400 KiB, as issue 178 read, and about
+30 suspends at a few KiB, write about 4 MiB a day, so the ring wraps in about three days. A pstore record of a
 panic is up to about 1.2 MiB, all its files together. The eMMC's own wear levelling
 spreads the writes over the device, as ADR 0011 assumes for `reserved4`; 2 MiB a day is
 far below any eMMC's endurance.

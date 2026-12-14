@@ -2838,3 +2838,23 @@ of ADR 0019.
 copied over `/init` on `system`, replacing issue 181's `d218997b…226e`, kept at
 `~/Local/p20-backups/init-alarmd-d218997b.bin`. `init.rom` still hashed `e8e2768e…78ef`
 and `misc`'s first 32 bytes were zeroed before `adb reboot`.
+
+**The first run wrote four records, all read back whole.** Booted from TWRP by
+`adb reboot`, `alarmd` wrote a boot record of `normal_reset_type=COLDBOOT` and
+`reboot_reason=COLDBOOT`; a pstore record of TWRP's run, `console-ramoops-0` of 87343
+bytes and `pmsg-ramoops-0` of 2686, logged as `pstore: 2 files kept in the log`; the
+kernel's log from `Booting Linux`, sequence 0, to the RTC armed for the first suspend,
+401898 bytes in 4447 lines; and the log from `PM: suspend entry` to
+`rebooting into recovery` from the settings row, 65032 bytes. No line was lost, each CRC
+held, and `misc` read zero after the reboot.
+
+**A write of 392 KiB takes about 35 ms with its `sync`**, from TWRP: 204800 bytes in
+32 to 33 ms, 401920 in 34 to 35, three tries each, near the end of `reserved9`, which was
+zeroed again from block 3000. TWRP's `dd` refuses `conv=fsync`, so a `sync` follows it.
+
+**A power-off keeps the log to its last flush, and the next boot says why.** Pulled off
+the cable, the second run wrote its last kernel record just before powering itself off.
+Switched on by Power, the third run's boot record read `normal_reset_type=BR_PRESS_1S`
+and `reboot_reason=AP_S_COLDBOOT`, logged as `booted by Press`, with no pstore record:
+the power-off had emptied the RAM. Its log followed up to its first suspend and to
+`rebooting into recovery`.
