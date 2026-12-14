@@ -46,3 +46,22 @@ Before it, `usesCustomOpenGraphImage` read `false`. The read-back at 16:26:50 UT
 ```
 {"usesCustomOpenGraphImage":true,"openGraphImageUrl":"https://repository-images.githubusercontent.com/1454308208/b5e7962f-314b-4752-be1e-32650e987dd1"}
 ```
+
+## 2026-12-14 — the kit's gate names, for issue 189
+
+PR 190 takes agent-kit v0.2.0, which replaces `pr-closes.yml` and `pr-dependencies.yml` with
+the kit's callers. Both rulesets were PUT by the kit's `docs/manual-steps/ruleset.md`, from
+`required-checks` in `[tool.agent-kit]`. The read-back, the same on `27054316` and
+`27054317`:
+
+```
+checks / check
+checks / secrets
+checks / image
+kit / closing-references
+kit / dependencies
+kit / bug-test
+```
+
+`gh pr checks 190` then listed all six as `pass`, none `expected`, and the PR read
+`mergeStateStatus: CLEAN`.
