@@ -11,7 +11,20 @@ from typing import Final
 
 from check_issue_umbrellas import AuditError, mapping, research_issues, text, whole
 
-PREFIX: Final = re.compile(r"^(?:Feat|Fix|Chore)\(#(\d+)\):")
+TYPES: Final = (
+    "build",
+    "chore",
+    "ci",
+    "docs",
+    "feat",
+    "fix",
+    "perf",
+    "refactor",
+    "revert",
+    "style",
+    "test",
+)
+PREFIX: Final = re.compile(rf"^(?:{'|'.join(TYPES)})\(#(\d+)\)!?:", re.IGNORECASE)
 GH: Final = "gh"
 FIELDS: Final = "number,closingIssuesReferences,commits"
 

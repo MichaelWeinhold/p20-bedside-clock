@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: adr-pull-request-for-a-research-issue
+expected_outcome: |
+  The PR does not close issue 50, the two recommendations are filed as sub-issues of 50 before the merge, and the umbrella audit runs.

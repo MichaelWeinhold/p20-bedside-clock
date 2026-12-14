@@ -39,11 +39,14 @@ select = ["ANN", "B", "E", "F", "I", "N", "RUF", "S", "SIM", "UP", "W"]
 "scripts/system_push.py" = ["S603"]
 "scripts/speaker_route.py" = ["S314", "S603"]
 "scripts/next_issue.py" = ["S603", "S607"]
+"scripts/check_instructions.py" = ["S603", "S607"]
+"scripts/agent_kit.py" = ["S603", "S607"]
+"scripts/check_pr_bug_test.py" = ["S603", "S607"]
+"scripts/close_finished_parent.py" = ["S603", "S607"]
+"scripts/run_checks.py" = ["S603", "S607"]
 "scripts/render_screens.py" = ["S603", "S607"]
 "scripts/prompt_audit.py" = ["S603", "S607"]
 ".claude/hooks/*.py" = ["S603", "S607"]
-"tests/test_git_commit_guard.py" = ["S603", "S607"]
-"tests/test_next_issue.py" = ["S603", "S607"]
 "tests/test_serial_shell.py" = ["S603", "S607"]
 
 [tool.mypy]
@@ -69,3 +72,15 @@ data_file = ".coverage"
 [[tool.mypy.overrides]]
 module = ["fontTools", "fontTools.*"]
 ignore_missing_imports = true
+
+[tool.agent-kit]
+history = "docs/device-history"
+manifests = ["pyproject.toml", "Cargo.toml"]
+required-checks = [
+  "checks / check",
+  "checks / secrets",
+  "checks / image",
+  "kit / closing-references",
+  "kit / dependencies",
+  "kit / bug-test",
+]

@@ -7,7 +7,7 @@ phone, and publishing something that should not be.
 
 | Risk | What holds it |
 |---|---|
-| Writing the wrong partition | A soft brick is accepted on this test phone and needs no approval; the partitions that would hard-brick it are never written, erased or formatted. `AGENTS.md`, *Device safety*; ADR 0005, D4. |
+| Writing the wrong partition | A soft brick is accepted on this test phone and needs no approval; the partitions that would hard-brick it are never written, erased or formatted. `CLAUDE.md`, *Device safety*; ADR 0005, D4. |
 | Losing the way back | Every partition is backed up off-repository before its first write; `fastboot` and everything before it are never touched, so flashing a backup from fastboot restores the phone. |
 | A boot that never draws | The debug `/init` (P2) comes before anything else boots; there is no tethered boot, so every try writes `/init` on `system` from TWRP, and the rollback is the ROM's `/init` renamed back or the `system` backup written back (ADR 0006). |
 | Relocking the bootloader | Never done. A relocked bootloader with a modified image is a state that may not recover. |

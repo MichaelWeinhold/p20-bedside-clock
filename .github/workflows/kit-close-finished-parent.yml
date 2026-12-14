@@ -1,0 +1,17 @@
+name: Close a finished parent
+
+on:
+  issues:
+    types: [closed]
+
+concurrency:
+  group: close-finished-parent-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  kit:
+    uses: MichaelWeinhold/agent-kit/.github/workflows/close-finished-parent.yml@ec0c71297d486247d481a3293ceeee41a92c1c81 # v0.2.0

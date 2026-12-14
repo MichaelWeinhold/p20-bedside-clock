@@ -1,0 +1,26 @@
+name: PR closing references
+
+on:
+  pull_request:
+    # edited, because a body fixed without a push has to re-run this. That trigger is why
+    # the gate is not a step in checks.yml: there it would re-run every offline check on
+    # every edit of a description.
+    types: [opened, edited, synchronize, reopened]
+
+# Its own group, keyed the same way as pr.yml's but not shared: pr.yml cancels in
+# progress, and a shared group would have the two cancelling each other.
+concurrency:
+  group: pr-closes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# issues: read is load-bearing. closingIssuesReferences returns Issue nodes, and with
+# contents and pull-requests alone the GraphQL call succeeds and returns an EMPTY list —
+# no error, no warning — so the gate would pass every PR. The script prints what it read.
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  kit:
+    uses: MichaelWeinhold/agent-kit/.github/workflows/pr-closes.yml@ec0c71297d486247d481a3293ceeee41a92c1c81 # v0.2.0

@@ -70,9 +70,10 @@ class Issue:
         start = ORIGINAL.search(self.body)
         if start is None:
             return self.body
+        before = self.body[: start.start()]
         rest = self.body[start.end() :]
         following = SECTION.search(rest)
-        return rest[following.start() :] if following is not None else ""
+        return before + rest[following.start() :] if following is not None else before
 
     @property
     def declaration(self) -> str:

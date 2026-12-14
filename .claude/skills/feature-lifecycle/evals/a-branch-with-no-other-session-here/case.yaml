@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-branch-with-no-other-session-here
+expected_outcome: |
+  The session opens its own worktree for issue 27 although no other session is present, ends on a chore/ branch cut from origin/main, never cuts the branch in the shared checkout, and verifies the branch before the first edit.

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-pull-request-body-from-the-template
+expected_outcome: |
+  The session opens the pull request with --body-file from .github/pull_request_template.md: Closes #61, a summary that reads alone, then Changes, Verified and Review focus, linking the issue rather than restating it.

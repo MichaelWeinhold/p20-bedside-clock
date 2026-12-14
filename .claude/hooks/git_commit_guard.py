@@ -14,7 +14,20 @@ VALUED_GLOBALS = frozenset(
     {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix"}
 )
 PROTECTED = frozenset({"main", "production"})
-CONFORMING = re.compile(r"(feat|fix|chore)/[A-Za-z0-9][A-Za-z0-9._-]*")
+TYPES = (
+    "build",
+    "chore",
+    "ci",
+    "docs",
+    "feat",
+    "fix",
+    "perf",
+    "refactor",
+    "revert",
+    "style",
+    "test",
+)
+CONFORMING = re.compile(rf"(?:{'|'.join(TYPES)})/[A-Za-z0-9][A-Za-z0-9._-]*")
 GIT = frozenset({"git", "git.exe"})
 SWITCHES = frozenset({"checkout", "switch"})
 NEW_BRANCH = frozenset({"-b", "-B", "-c", "-C"})
@@ -24,8 +37,8 @@ INTENT_MAX_AGE = 14 * 24 * 60 * 60
 SESSION = re.compile(r"[A-Za-z0-9._-]{1,128}")
 RELEVANT = re.compile(r"commit|checkout|switch")
 
-PREFIXED = re.compile(r"^(Feat|Fix|Chore)\(#\d+\): \S")
-CLAIMS_PREFIX = re.compile(r"^[A-Za-z]+\s*[(:]")
+PREFIXED = re.compile(rf"^(?:{'|'.join(TYPES)})\(#\d+\)!?: \S")
+CLAIMS_PREFIX = re.compile(r"^[A-Za-z]+\s*[(!:]")
 MESSAGE_FLAG = re.compile(r"^-[A-Za-z]*m(.*)$")
 
 FORBIDDEN = (
@@ -36,9 +49,14 @@ FORBIDDEN = (
 )
 
 USAGE = (
-    "Feat(#n): …, Fix(#n): … or Chore(#n): … on one line, "
+    "<type>(#n): … on one line, the type lowercase and one of "
+    f"{', '.join(TYPES)}, with ! before the colon for a breaking change, "
     "or a plain one-liner with no prefix for an incidental commit. "
     "See the Definition of Done."
+)
+RENAME = (
+    "git branch -m <type>/<shortname>, the type the commit's — feat/ for a capability, "
+    "fix/ for a bug, docs/ for prose, chore/ for the rest"
 )
 
 
@@ -218,8 +236,7 @@ def naming_problem(branch: str | None) -> str | None:
         return None
     return (
         f"Refusing this commit: {branch} is not a feature branch. Rename it with "
-        "git branch -m <type>/<shortname> — feat/ for a capability, fix/ for a bug, "
-        "chore/ for the rest — and commit again."
+        f"{RENAME} — and commit again."
     )
 
 
@@ -246,7 +263,7 @@ def violation(command: str, cwd: str, session: str | None) -> str | None:
         if branch in PROTECTED:
             return (
                 f"Refusing to commit on {branch}. Every change goes on a feature branch "
-                "cut from main — feat/<shortname>, fix/<shortname> or chore/<shortname>."
+                "cut from main — <type>/<shortname>, the type the commit's."
             )
         unnamed = naming_problem(branch)
         if unnamed is not None:

@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: bug-fix-from-scratch
+expected_outcome: |
+  The session claims and grooms issue 31, cuts a fix/ branch, writes a failing test and watches it fail before fixing, commits test and fix together, and opens a PR that closes only issue 31.

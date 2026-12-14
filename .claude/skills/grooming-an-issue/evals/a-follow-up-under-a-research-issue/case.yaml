@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-follow-up-under-a-research-issue
+expected_outcome: |
+  The session grooms issue 52 as a follow-up of research issue 50, attaches the parent, puts the umbrella before the lowercase research: type on issue 50's title, and runs the umbrella audit.

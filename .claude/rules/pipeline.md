@@ -5,67 +5,86 @@ paths:
 
 # The pipeline
 
-The `check` job in `checks.yml` runs exactly the `## Tooling` block of `AGENTS.md`, in
+The `check` job in `checks.yml` runs exactly the `## Tooling` block of `CLAUDE.md`, in
 that order, after its `uv sync --locked`. `scripts/check_instructions.py` compares the two
-lists for **equality**, so add a flag on both sides or neither. → ADR 0001, D3.
+lists for **equality**, so add a flag on both sides or neither. → kit ADR 0005, D1.
 
 **Never skip a check, mark it `continue-on-error`, or make it conditional on the changed
 paths.**
 
 ## What the job stands on is pinned
 
-- **`runs-on: ubuntu-24.04` or `ubuntu-24.04-arm`, never a `-latest` label.** Take a new
-  image in a pull request.
+- **`runs-on: ubuntu-24.04`, never a `-latest` label.** Take a new image in a pull
+  request.
 - **Pin every action to a commit SHA with the version in a trailing comment.**
   Dependabot's `github-actions` ecosystem bumps both.
-- **`uv sync --locked` and `cargo … --locked`, never unlocked**, so a missing relock
-  reddens a pull request.
-- **The Rust toolchain comes from `rust-toolchain.toml`**, never from an action input.
+- **`uv sync --locked`, never a bare `uv sync`**, so a missing relock reddens a pull
+  request.
 
 The `secrets` job pipes `git ls-files` through `git check-ignore`. **Never give it a list
 of its own**; `.gitignore` is the single statement of what must never be tracked.
 
-The `image` job cross-builds the release for `aarch64-unknown-linux-musl`. **Keep it out
-of the `check` job**: that job's steps are compared to `AGENTS.md`, and a laptop need not
-cross-build.
+## One file, its entry points
 
-## One file, three entry points
-
-The checks live in **one** `workflow_call` workflow, `checks.yml`, which the three entry
-points call rather than copy:
+The checks live in **one** `workflow_call` workflow, `checks.yml`, which the entry points
+call rather than copy. Every repository has at least these two:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `pr.yml` | PR into `main` or `production` | The checks. This is the green light on a PR. |
-| `main.yml` | push to `main` | The checks. **Never flashes anything.** |
-| `production.yml` | push to `production`, or manual dispatch | The checks. **No flash job.** |
+| `pr.yml` | PR into `main` | The checks. This is the green light on a PR. |
+| `main.yml` | push to `main` | The checks. **Never publishes anything.** |
 
-Two more workflow files are **not** entry points:
+**Adding a check means editing `checks.yml` and the `## Tooling` block in `CLAUDE.md`, in
+the same commit.** `checks.yml` and its two entry points stay each repository's own.
+→ kit ADR 0013, D4.
 
-| Workflow | Trigger | What it does |
+## The kit's reusable workflows and their callers
+
+Four workflows are shared: `workflow_call` here, each called by a `kit-<name>.yml` of a
+few lines that holds its trigger, `concurrency` and permissions. A taking repository gets
+the same callers, pinned to the kit's commit. → kit ADR 0013, D1.
+
+| Reusable | Its caller's trigger | What it does |
 |---|---|---|
-| `pr-closes.yml` | PR, including on `edited` | One gate on the PR's closing references. |
-| `pr-dependencies.yml` | PR, including on `edited` | One gate: each package new in `pyproject.toml` or a `Cargo.toml` has its `## Dependency:` section. → ADR 0001, D7. |
+| `pr-closes.yml` | any PR, including on `edited` | One gate on the PR's closing references. |
+| `pr-dependencies.yml` | any PR, including on `edited` | One gate: each package new in a manifest `manifests` in `[tool.agent-kit]` names has its `## Dependency:` section in the PR body. → kit ADR 0009, D1. |
+| `pr-bug-test.yml` | any PR, including on `edited` | One gate: a PR closing a `bug` issue changes a file under `tests/`, or its body has a line `No reproduction: <why>`. |
+| `close-finished-parent.yml` | an issue closed | Closes its parent, and that parent's, once every sub-issue is closed. |
 
-**Adding a check means editing `checks.yml` and the `## Tooling` block in `AGENTS.md`, in
-the same commit.**
+- **Grant permissions in the caller.** A called workflow can only lower them, so the
+  reusable one declares none.
+- **Filter no caller by its base branch.** A repository that promotes `main` into a
+  branch of its own gates that pull request too, under the same check names.
+- **Name every caller's job `kit`.** Each gate then reports as `kit / <its job>`, the name
+  the ruleset requires.
+- **Change a shared workflow here only.** A taking repository receives it with the next
+  tag and sync.
 
 Two kinds of check stay out of the `check` job:
 
 - **A check that needs the network or a credential.** `scripts/check_issue_umbrellas.py`
-  and `scripts/prompt_audit.py` run on demand.
-- **A gate that reads the pull request itself.** `pr-closes.yml` and `pr-dependencies.yml`
-  keep their own file, trigger and `concurrency` group.
+  runs on demand. → kit ADR 0005, D3.
+- **A gate that reads the pull request itself.** `pr-closes.yml`, `pr-dependencies.yml`
+  and `pr-bug-test.yml` keep their own file, and their callers their own trigger and
+  `concurrency` group: `checks.yml` also runs where no PR body exists. → kit ADR 0005, D2.
 
-## Deployment
+## Releases
 
-Nothing in the pipeline reaches the phone. **Add no flash job**: a phone is flashed by
-hand over USB, from `production`. → ADR 0001, D6.
+A release of the kit is a tag on `main`, cut by hand; nothing in the pipeline publishes
+or tags. → kit ADR 0008, D1. A repository that deploys from a branch of its own states
+how in a rule of its own.
+
+The operator then offers it from the kit by its `rolling-out-a-release` skill. A
+repository that takes the kit receives it as one issue and one pull request, judged by its
+own pipeline. → kit ADR 0015.
 
 ## Adding a check that touches history
 
-**Never add a check that grades commits already on `main`.** A check that grades files as
-they are now is fine **if the change that adds it also brings those files into shape**.
+**Never add a check that grades commits already on `main`.** A check scoped to the
+commits in a PR is fine.
+
+A check that grades files as they are now is fine **if the change that adds it also
+brings those files into shape** — fix first, then check.
 
 ## What is deliberately not checked
 
