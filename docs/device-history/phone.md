@@ -2858,3 +2858,20 @@ Switched on by Power, the third run's boot record read `normal_reset_type=BR_PRE
 and `reboot_reason=AP_S_COLDBOOT`, logged as `booted by Press`, with no pstore record:
 the power-off had emptied the RAM. Its log followed up to its first suspend and to
 `rebooting into recovery`.
+
+**A kernel panic is kept in full at the next boot.** From TWRP, reached by the settings
+row, `echo c > /proc/sysrq-trigger` crashed the stock kernel at 08:40:22, the same kernel
+and ramoops (`dump_oops=1`, `record_size` 131072) as under `alarmd`; the debug shell was
+not needed. The phone came back into `alarmd`, not eRecovery, with
+`normal_reset_type=AP_S_PANIC` and `reboot_reason=AP_S_PANIC`, and logged
+`pstore: 3 files kept in the log`: a record of 341399 bytes holding `console-ramoops-0`,
+`pmsg-ramoops-0` and a `dmesg-ramoops-0` of 218402 bytes, from `sysrq: Trigger a crash`
+and `PC is at sysrq_handle_crash+0x20/0x30` to `Kernel panic - not syncing: Fatal
+exception`.
+
+**A forced restart keeps the run to its last flush, and empties pstore.** In that run the
+panel went off twice, each time flushing before its suspend; Power held for 10 s then
+restarted it. The ring held the run to the second `panel off` and the RTC armed after it;
+the next boot read `normal_reset_type=BR_PRESS_10S` and `reboot_reason=BR_PRESS_10S`, and
+wrote no pstore record, as ADR 0019 read under the ROM. Of the 21 records over six runs,
+every CRC held and no line was lost.
