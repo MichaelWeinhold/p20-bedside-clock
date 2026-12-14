@@ -1,0 +1,16 @@
+[package]
+name = "kernel-log"
+description = "The adapters over the kernel's own logs: /dev/kmsg read without blocking to its end, and the pstore files of the run before"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+alarm-core = { path = "../alarm-core" }
+pid1 = { path = "../pid1" }
+
+[lints]
+workspace = true

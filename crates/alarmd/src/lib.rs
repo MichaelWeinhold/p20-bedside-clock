@@ -3,10 +3,11 @@ use alarm_core::battery::{ChargeLimit, ChargeStep, Gauge, stop_at_limit};
 use std::thread::JoinHandle;
 
 use alarm_core::hardware::{
-    Battery, BootReason, Clock, Display, HardwareError, Indicator, Modem, PowerOff, Recovery,
-    Settings, Sounds, Speaker, Suspend, Vibrator, WakeAlarm,
+    Battery, BootReason, Clock, Display, HardwareError, Indicator, KernelLog, LogStore, Modem,
+    PowerOff, Pstore, Recovery, Settings, Sounds, Speaker, Suspend, Vibrator, WakeAlarm,
 };
 use alarm_core::input::InputEvent;
+use alarm_core::journal::Journal;
 use alarm_core::light::Light;
 use alarm_core::ramp::RAMP_OFF;
 use alarm_core::ringer::{Ring, Ringer, show};
@@ -494,6 +495,81 @@ impl<S: Suspend> Suspend for AfterModem<S> {
     }
 }
 
+#[derive(Debug)]
+pub struct Flushing<T, F> {
+    pub inner: T,
+    pub flush: F,
+}
+
+impl<T: Suspend, F: FnMut()> Suspend for Flushing<T, F> {
+    fn suspend(&mut self) -> Result<(), HardwareError> {
+        (self.flush)();
+        self.inner.suspend()
+    }
+}
+
+impl<T: PowerOff, F: FnMut()> PowerOff for Flushing<T, F> {
+    fn power_off(&mut self, on_at: Option<UnixSeconds>) -> Result<(), HardwareError> {
+        (self.flush)();
+        self.inner.power_off(on_at)
+    }
+}
+
+impl<T: Recovery, F: FnMut()> Recovery for Flushing<T, F> {
+    fn reboot_into_recovery(&mut self) -> Result<(), HardwareError> {
+        (self.flush)();
+        self.inner.reboot_into_recovery()
+    }
+}
+
+pub fn journal_started<S: LogStore, K: KernelLog>(
+    journal: &mut Journal<S, K>,
+    clock: &impl Clock,
+    cmdline: &str,
+    pstore: &mut Result<impl Pstore, HardwareError>,
+) -> Vec<String> {
+    let now = clock.now().ok();
+    let mut log = Vec::new();
+    if let Err(error) = journal.boot(now, cmdline) {
+        log.push(kmsg::failure("writing the boot record", &error));
+    }
+    let kept = pstore
+        .as_mut()
+        .map_err(|error| error.clone())
+        .and_then(|pstore| journal.pstore(now, pstore));
+    match kept {
+        Ok(0) => {}
+        Ok(files) => log.push(kmsg::line(&format!(
+            "pstore: {files} files kept in the log"
+        ))),
+        Err(error) => log.push(kmsg::failure("keeping pstore", &error)),
+    }
+    log
+}
+
+pub fn journal_flushed<S: LogStore, K: KernelLog>(
+    journal: &mut Journal<S, K>,
+    clock: &impl Clock,
+) -> Option<String> {
+    journal
+        .flush(clock.now().ok())
+        .err()
+        .map(|error| kmsg::failure("writing the kernel log", &error))
+}
+
+pub fn journal_panicked<S: LogStore, K: KernelLog>(
+    journal: &mut Journal<S, K>,
+    clock: &impl Clock,
+    message: &str,
+) -> Vec<String> {
+    let now = clock.now().ok();
+    let mut log: Vec<String> = journal_flushed(journal, clock).into_iter().collect();
+    if let Err(error) = journal.panicked(now, message) {
+        log.push(kmsg::failure("writing the panic record", &error));
+    }
+    log
+}
+
 fn weekdays(repeat: Weekdays) -> String {
     if repeat.is_empty() {
         return "once".to_owned();
@@ -587,6 +663,7 @@ mod tests {
     use alarm_core::hardware::Sounds;
     use alarm_core::input::Key;
     use alarm_core::light::LIT_SECONDS;
+    use alarm_core::log_ring::{BLOCK_BYTES, Kind, records};
     use alarm_core::ringer::Outputs;
     use alarm_core::settings::{RECORD_BYTES, SLOT_BYTES, Slot};
     use alarm_core::time::TimeError;
@@ -3014,6 +3091,221 @@ mod tests {
         assert_eq!(step.log, Vec::<String>::new());
         let vibrator = buzz.vibrator.as_ref().map_err(Clone::clone)?;
         assert_eq!(vibrator.pulses, [PULSE_MILLISECONDS]);
+        Ok(())
+    }
+
+    struct FakeRing {
+        bytes: Vec<u8>,
+        failing: bool,
+    }
+
+    impl FakeRing {
+        fn blank() -> Self {
+            Self {
+                bytes: vec![0; 16 * BLOCK_BYTES],
+                failing: false,
+            }
+        }
+
+        fn kinds(&self) -> Vec<Kind> {
+            records(&self.bytes)
+                .into_iter()
+                .map(|(_, record)| record.kind)
+                .collect()
+        }
+    }
+
+    fn ring_span(block: u64, length: usize) -> std::ops::Range<usize> {
+        let start = usize::try_from(block).unwrap_or(usize::MAX) * BLOCK_BYTES;
+        start..start + length
+    }
+
+    impl LogStore for &mut FakeRing {
+        fn blocks(&self) -> u64 {
+            u64::try_from(self.bytes.len() / BLOCK_BYTES).unwrap_or(0)
+        }
+
+        fn read(&mut self, block: u64, bytes: &mut [u8]) -> Result<(), HardwareError> {
+            bytes.copy_from_slice(&self.bytes[ring_span(block, bytes.len())]);
+            Ok(())
+        }
+
+        fn write(&mut self, block: u64, bytes: &[u8]) -> Result<(), HardwareError> {
+            if self.failing {
+                return Err(refused("reserved9"));
+            }
+            self.bytes[ring_span(block, bytes.len())].copy_from_slice(bytes);
+            Ok(())
+        }
+    }
+
+    struct FakeKernelLog(Result<Vec<String>, HardwareError>);
+
+    impl KernelLog for FakeKernelLog {
+        fn read(&mut self) -> Result<Vec<String>, HardwareError> {
+            std::mem::replace(&mut self.0, Ok(Vec::new()))
+        }
+    }
+
+    #[derive(Default)]
+    struct FakePstore {
+        files: Vec<(String, Vec<u8>)>,
+    }
+
+    impl Pstore for FakePstore {
+        fn files(&mut self) -> Result<Vec<(String, Vec<u8>)>, HardwareError> {
+            Ok(self.files.clone())
+        }
+
+        fn remove(&mut self, name: &str) -> Result<(), HardwareError> {
+            self.files.retain(|(file, _)| file != name);
+            Ok(())
+        }
+    }
+
+    const JOURNAL_CMDLINE: &str = "reboot_reason=AP_S_COLDBOOT normal_reset_type=BR_PRESS_1S\n";
+
+    fn kernel_lines() -> FakeKernelLog {
+        FakeKernelLog(Ok(vec!["6,0,0,-;Booting Linux\n".to_owned()]))
+    }
+
+    #[test]
+    fn each_wrapped_step_flushes_the_log_first() -> Result<(), HardwareError> {
+        let mut flushes = 0;
+        let mut suspend = Flushing {
+            inner: FakeSuspend::default(),
+            flush: || flushes += 1,
+        };
+        suspend.suspend()?;
+        assert_eq!(suspend.inner.suspends, 1);
+        let mut power = Flushing {
+            inner: FakePower::default(),
+            flush: suspend.flush,
+        };
+        power.power_off(None)?;
+        assert_eq!(power.inner.offs, [None]);
+        let mut recovery = Flushing {
+            inner: FakeRecovery::default(),
+            flush: power.flush,
+        };
+        recovery.reboot_into_recovery()?;
+        assert_eq!(recovery.inner.reboots, 1);
+        assert_eq!(flushes, 3);
+        Ok(())
+    }
+
+    #[test]
+    fn a_failing_step_is_still_flushed_first() {
+        let mut flushes = 0;
+        let mut suspend = Flushing {
+            inner: FakeSuspend {
+                suspends: 0,
+                failing: true,
+            },
+            flush: || flushes += 1,
+        };
+        assert!(suspend.suspend().is_err());
+        assert_eq!(flushes, 1);
+    }
+
+    #[test]
+    fn a_boot_writes_its_record_and_keeps_pstore() -> Result<(), HardwareError> {
+        let mut ring = FakeRing::blank();
+        let mut journal = Journal::open(&mut ring, kernel_lines())?;
+        let mut pstore = Ok(FakePstore {
+            files: vec![("dmesg-ramoops-0".to_owned(), b"Oops\n".to_vec())],
+        });
+        let log = journal_started(&mut journal, &at(6, 0, 0), JOURNAL_CMDLINE, &mut pstore);
+        assert_eq!(log, [kmsg::line("pstore: 1 files kept in the log")]);
+        assert_eq!(pstore?.files, []);
+        assert_eq!(ring.kinds(), [Kind::Boot, Kind::Pstore]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_boot_without_a_clock_or_pstore_still_writes_its_record() -> Result<(), HardwareError> {
+        let mut ring = FakeRing::blank();
+        let mut journal = Journal::open(&mut ring, kernel_lines())?;
+        let mut pstore: Result<FakePstore, HardwareError> = Err(HardwareError::Absent("pstore"));
+        let log = journal_started(
+            &mut journal,
+            &FixedClock(Err(HardwareError::Absent("clock"))),
+            JOURNAL_CMDLINE,
+            &mut pstore,
+        );
+        assert_eq!(
+            log,
+            [kmsg::failure(
+                "keeping pstore",
+                &HardwareError::Absent("pstore")
+            )]
+        );
+        let found = records(&ring.bytes);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1.written, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_ring_that_cannot_be_written_logs_and_keeps_pstore() -> Result<(), HardwareError> {
+        let mut ring = FakeRing::blank();
+        ring.failing = true;
+        let mut journal = Journal::open(&mut ring, kernel_lines())?;
+        let mut pstore = Ok(FakePstore {
+            files: vec![("dmesg-ramoops-0".to_owned(), b"Oops\n".to_vec())],
+        });
+        let log = journal_started(&mut journal, &at(6, 0, 0), JOURNAL_CMDLINE, &mut pstore);
+        assert_eq!(
+            log,
+            [
+                kmsg::failure("writing the boot record", &refused("reserved9")),
+                kmsg::failure("keeping pstore", &refused("reserved9")),
+            ]
+        );
+        assert_eq!(pstore?.files.len(), 1);
+        assert_eq!(
+            journal_flushed(&mut journal, &at(6, 0, 0)),
+            Some(kmsg::failure(
+                "writing the kernel log",
+                &refused("reserved9")
+            ))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_flush_logs_nothing_when_it_writes_and_a_failure_when_the_log_is_unread()
+    -> Result<(), HardwareError> {
+        let mut ring = FakeRing::blank();
+        let mut journal = Journal::open(&mut ring, kernel_lines())?;
+        assert_eq!(journal_flushed(&mut journal, &at(6, 0, 0)), None);
+        let mut broken = FakeRing::blank();
+        let mut unread = Journal::open(
+            &mut broken,
+            FakeKernelLog(Err(HardwareError::Absent("kmsg"))),
+        )?;
+        assert_eq!(
+            journal_flushed(&mut unread, &at(6, 0, 0)),
+            Some(kmsg::failure(
+                "writing the kernel log",
+                &HardwareError::Absent("kmsg")
+            ))
+        );
+        assert_eq!(ring.kinds(), [Kind::Kernel]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_panic_writes_the_kernel_log_then_its_own_record() -> Result<(), HardwareError> {
+        let mut ring = FakeRing::blank();
+        let mut journal = Journal::open(&mut ring, kernel_lines())?;
+        let log = journal_panicked(
+            &mut journal,
+            &at(6, 0, 0),
+            "panicked at crates/alarmd/src/lib.rs:1:1: boom",
+        );
+        assert_eq!(log, Vec::<String>::new());
+        assert_eq!(ring.kinds(), [Kind::Kernel, Kind::Panic]);
         Ok(())
     }
 }

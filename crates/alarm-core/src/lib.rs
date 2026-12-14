@@ -5,6 +5,7 @@ pub mod face;
 mod glyph;
 pub mod hardware;
 pub mod input;
+pub mod journal;
 pub mod light;
 pub mod log_ring;
 pub mod ramp;

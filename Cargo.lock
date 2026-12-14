@@ -26,6 +26,7 @@ dependencies = [
  "framebuffer",
  "indicator",
  "input",
+ "kernel-log",
  "modem",
  "pid1",
  "power",
@@ -85,6 +86,14 @@ dependencies = [
 
 [[package]]
 name = "input"
+version = "0.1.0"
+dependencies = [
+ "alarm-core",
+ "pid1",
+]
+
+[[package]]
+name = "kernel-log"
 version = "0.1.0"
 dependencies = [
  "alarm-core",

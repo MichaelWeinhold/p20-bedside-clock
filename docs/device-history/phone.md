@@ -2821,3 +2821,57 @@ in TWRP until the cable was reseated, with nothing written.
 **The operator read the bolt follow the cable.** With the panel lit, pulling the cable
 took the bolt off and plugging it in brought it back, each without a touch; with the panel
 dark, the next lit frame showed the cable as it was.
+
+## 2026-12-14 — the log ring on `reserved9`, for issue 178
+
+**`reserved9` was still zero end to end** before its first write: `PARTNAME=reserved9`,
+`mmcblk0p51`, 14680064 bytes, `cmp` against `/dev/zero` reaching its end first. It was
+streamed to `~/Local/p20-backups/reserved9-mmcblk0p51-2026-12-14.img`, 14680064 bytes,
+sha256 `e86bae8c0598c4ff83c695f467daa4a1e8fa01d57f9140372993366204022a4d`, the same on
+the phone and on the Mac.
+
+**`reserved9`'s role**: unused by the ROM, the bootloader and TWRP; ours, for the log ring
+of ADR 0019.
+
+**`alarmd` with the log ring is 725808 bytes**, sha256
+`11145d89a8ae3f0ea56a4bcce578fc3e0ae51263f6cf5490bf7e9d8053787aa0`. From TWRP it was
+copied over `/init` on `system`, replacing issue 181's `d218997b…226e`, kept at
+`~/Local/p20-backups/init-alarmd-d218997b.bin`. `init.rom` still hashed `e8e2768e…78ef`
+and `misc`'s first 32 bytes were zeroed before `adb reboot`.
+
+**The first run wrote four records, all read back whole.** Booted from TWRP by
+`adb reboot`, `alarmd` wrote a boot record of `normal_reset_type=COLDBOOT` and
+`reboot_reason=COLDBOOT`; a pstore record of TWRP's run, `console-ramoops-0` of 87343
+bytes and `pmsg-ramoops-0` of 2686, logged as `pstore: 2 files kept in the log`; the
+kernel's log from `Booting Linux`, sequence 0, to the RTC armed for the first suspend,
+401898 bytes in 4447 lines; and the log from `PM: suspend entry` to
+`rebooting into recovery` from the settings row, 65032 bytes. No line was lost, each CRC
+held, and `misc` read zero after the reboot.
+
+**A write of 392 KiB takes about 35 ms with its `sync`**, from TWRP: 204800 bytes in
+32 to 33 ms, 401920 in 34 to 35, three tries each, near the end of `reserved9`, which was
+zeroed again from block 3000. TWRP's `dd` refuses `conv=fsync`, so a `sync` follows it.
+
+**A power-off keeps the log to its last flush, and the next boot says why.** Pulled off
+the cable, the second run wrote its last kernel record just before powering itself off.
+Switched on by Power, the third run's boot record read `normal_reset_type=BR_PRESS_1S`
+and `reboot_reason=AP_S_COLDBOOT`, logged as `booted by Press`, with no pstore record:
+the power-off had emptied the RAM. Its log followed up to its first suspend and to
+`rebooting into recovery`.
+
+**A kernel panic is kept in full at the next boot.** From TWRP, reached by the settings
+row, `echo c > /proc/sysrq-trigger` crashed the stock kernel at 08:40:22, the same kernel
+and ramoops (`dump_oops=1`, `record_size` 131072) as under `alarmd`; the debug shell was
+not needed. The phone came back into `alarmd`, not eRecovery, with
+`normal_reset_type=AP_S_PANIC` and `reboot_reason=AP_S_PANIC`, and logged
+`pstore: 3 files kept in the log`: a record of 341399 bytes holding `console-ramoops-0`,
+`pmsg-ramoops-0` and a `dmesg-ramoops-0` of 218402 bytes, from `sysrq: Trigger a crash`
+and `PC is at sysrq_handle_crash+0x20/0x30` to `Kernel panic - not syncing: Fatal
+exception`.
+
+**A forced restart keeps the run to its last flush, and empties pstore.** In that run the
+panel went off twice, each time flushing before its suspend; Power held for 10 s then
+restarted it. The ring held the run to the second `panel off` and the RTC armed after it;
+the next boot read `normal_reset_type=BR_PRESS_10S` and `reboot_reason=BR_PRESS_10S`, and
+wrote no pstore record, as ADR 0019 read under the ROM. Of the 21 records over six runs,
+every CRC held and no line was lost.
