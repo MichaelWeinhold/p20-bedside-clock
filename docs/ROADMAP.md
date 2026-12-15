@@ -151,5 +151,6 @@ issue 58, and a running timer woke a suspended phone and rang, issue 81.
 - **A log that survives the power-off and a forced restart.** **Decided** — in ADR 0019:
   `alarmd` keeps a ring of records on `reserved9`, written before each suspend and
   power-off, with pstore copied there at the next boot and a panic hook, and
-  `scripts/phone_log.py` decodes it from a TWRP read. Its three follow-ups are filed under
-  issue 171.
+  `scripts/phone_log.py` decodes it from a TWRP read. **Built** — issues 177 to 179: the
+  ring was read whole on the phone, a power-off and a kernel panic included, and the
+  script decodes a fixture ring the encoder wrote.

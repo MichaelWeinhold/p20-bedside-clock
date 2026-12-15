@@ -181,8 +181,8 @@ suspends mid-boot. A failure is logged and leaves the alarm working at the highe
 ## Host tooling
 
 ```
-scripts/        the repository's guards, the boot image round trip, the serial shell and
-                the audio files' recording and push
+scripts/        the repository's guards, the boot image round trip, the serial shell,
+                the audio files' recording and push, and the log ring's decoder
 tests/          their tests
 ```
 
@@ -207,3 +207,10 @@ Mac, starts the shell again when it ends, and reboots into TWRP when it ends wit
 on it and pushes a file to `/mnt`. Every `/init` logs to `/dev/kmsg`, which
 pstore keeps across a reboot; `dfx` keeps a panic in `/init`. → ADR 0009; `docs/ROADMAP.md`,
 P2.
+
+`alarmd` also copies the kernel's log into the log ring on `reserved9` before every
+suspend and power-off, with pstore at the next boot and a panic hook, so a cold boot or a
+forced restart loses only what came after the last flush. The ring is read off from TWRP
+and decoded on the Mac by `scripts/phone_log.py`, whose fixture
+`tests/fixtures/log-ring/ring.bin` a test in `alarm-core` writes, so the two cannot
+drift. → ADR 0019; `docs/manual-steps/log.md`.
