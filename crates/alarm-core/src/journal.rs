@@ -368,3 +368,248 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod fixture {
+    use super::*;
+    use crate::log_ring::{BLOCK_BYTES, Record, encode, records};
+
+    const RING_BLOCKS: usize = 16;
+    const FIXTURE: &[u8] = include_bytes!("../../../tests/fixtures/log-ring/ring.bin");
+    const WRITE: &str = "WRITE_LOG_RING_FIXTURE";
+    const EVENING: Option<UnixSeconds> = Some(UnixSeconds(1_797_199_200));
+    const PANICKED: Option<UnixSeconds> = Some(UnixSeconds(1_797_227_880));
+    const MORNING: Option<UnixSeconds> = Some(UnixSeconds(1_797_228_600));
+
+    struct Ring(Vec<u8>);
+
+    fn offset(block: u64) -> usize {
+        usize::try_from(block).unwrap_or(usize::MAX) * BLOCK_BYTES
+    }
+
+    impl LogStore for &mut Ring {
+        fn blocks(&self) -> u64 {
+            u64::try_from(self.0.len() / BLOCK_BYTES).unwrap_or(0)
+        }
+
+        fn read(&mut self, block: u64, bytes: &mut [u8]) -> Result<(), HardwareError> {
+            let at = offset(block);
+            bytes.copy_from_slice(&self.0[at..at + bytes.len()]);
+            Ok(())
+        }
+
+        fn write(&mut self, block: u64, bytes: &[u8]) -> Result<(), HardwareError> {
+            let at = offset(block);
+            self.0[at..at + bytes.len()].copy_from_slice(bytes);
+            Ok(())
+        }
+    }
+
+    struct Lines(Vec<Vec<String>>);
+
+    impl KernelLog for Lines {
+        fn read(&mut self) -> Result<Vec<String>, HardwareError> {
+            Ok(if self.0.is_empty() {
+                Vec::new()
+            } else {
+                self.0.remove(0)
+            })
+        }
+    }
+
+    struct Files(Vec<(String, Vec<u8>)>);
+
+    impl Pstore for Files {
+        fn files(&mut self) -> Result<Vec<(String, Vec<u8>)>, HardwareError> {
+            Ok(self.0.clone())
+        }
+
+        fn remove(&mut self, _: &str) -> Result<(), HardwareError> {
+            Ok(())
+        }
+    }
+
+    fn line(level: u8, sequence: u64, text: &str) -> String {
+        format!("{level},{sequence},{},-;{text}\n", sequence * 12_345)
+    }
+
+    fn ours(sequence: u64, text: &str) -> String {
+        line(3, sequence, &format!("p20-bedside-clock: {text}"))
+    }
+
+    fn busy(from: u64, count: u64) -> Vec<String> {
+        (from..from + count)
+            .map(|sequence| {
+                line(
+                    6,
+                    sequence,
+                    &format!("dwc3 ff100000.dwc3: event {sequence}"),
+                )
+            })
+            .collect()
+    }
+
+    fn evening(ring: &mut Ring) -> Result<Head, HardwareError> {
+        let mut journal = Journal::open(
+            ring,
+            Lines(vec![
+                vec![
+                    line(5, 0, "Booting Linux on physical CPU 0x0"),
+                    ours(1, "alarmd started"),
+                    line(6, 2, "PM: suspend entry (deep)"),
+                ],
+                vec![
+                    ours(9, "reading input failed: Absent(\"touch\")"),
+                    ours(10, "powering off until 06:00"),
+                ],
+            ]),
+        )?;
+        journal.boot(
+            EVENING,
+            "console=ttyAMA6 reboot_reason=AP_S_COLDBOOT normal_reset_type=BR_PRESS_1S",
+        )?;
+        journal.flush(EVENING)?;
+        journal.flush(EVENING)?;
+        Ok(journal.head())
+    }
+
+    fn panicked(ring: &mut Ring) -> Result<Head, HardwareError> {
+        let mut journal = Journal::open(
+            ring,
+            Lines(vec![vec![
+                line(5, 0, "Booting Linux on physical CPU 0x0"),
+                line(
+                    6,
+                    1,
+                    "power_supply battery: uevent\n SUBSYSTEM=power_supply\n DEVICE=+power_supply:battery",
+                ),
+                ours(2, "alarmd started"),
+            ]]),
+        )?;
+        journal.boot(
+            PANICKED,
+            "reboot_reason=AP_S_PANIC normal_reset_type=AP_S_PANIC",
+        )?;
+        journal.pstore(
+            PANICKED,
+            &mut Files(vec![
+                (
+                    "console-ramoops-0".to_owned(),
+                    b"[   75.812345] p20-bedside-clock: ringing 06:00\n[   80.100000] Unable to handle kernel NULL pointer dereference at virtual address 00000008\n[   80.200000] Kernel panic - not syncing: Fatal exception\n".to_vec(),
+                ),
+                (
+                    "dmesg-ramoops-0".to_owned(),
+                    b"Panic#1 Part1\n<0>[   80.200000] Kernel panic - not syncing: Fatal exception\n"
+                        .to_vec(),
+                ),
+            ]),
+        )?;
+        journal.flush(PANICKED)?;
+        journal.panicked(
+            PANICKED,
+            "panicked at crates/alarmd/src/lib.rs:812:9: a frame outside the panel",
+        )?;
+        Ok(journal.head())
+    }
+
+    fn morning(ring: &mut Ring) -> Result<Head, HardwareError> {
+        let mut journal = Journal::open(
+            ring,
+            Lines(vec![
+                [
+                    vec![
+                        line(5, 0, "Booting Linux on physical CPU 0x0"),
+                        ours(1, "alarmd started"),
+                    ],
+                    busy(2, 700),
+                    vec![ours(702, "ringing 06:10")],
+                ]
+                .concat(),
+                vec![
+                    ours(703, "alarm stopped"),
+                    line(6, 704, "PM: suspend entry (deep)"),
+                ],
+            ]),
+        )?;
+        journal.boot(
+            MORNING,
+            "reboot_reason=AP_S_COLDBOOT normal_reset_type=RTC_ALARM",
+        )?;
+        journal.flush(MORNING)?;
+        journal.flush(None)?;
+        Ok(journal.head())
+    }
+
+    fn written() -> Result<Vec<u8>, HardwareError> {
+        let mut ring = Ring(vec![0; RING_BLOCKS * BLOCK_BYTES]);
+        assert_eq!(
+            evening(&mut ring)?,
+            Head {
+                block: 3,
+                sequence: 4
+            }
+        );
+        assert_eq!(
+            panicked(&mut ring)?,
+            Head {
+                block: 7,
+                sequence: 8
+            }
+        );
+        assert_eq!(
+            morning(&mut ring)?,
+            Head {
+                block: 1,
+                sequence: 11
+            }
+        );
+        let torn = encode(&Record {
+            kind: Kind::Kernel,
+            sequence: 11,
+            written: MORNING,
+            text: busy(705, 100).concat(),
+        })?;
+        ring.0[BLOCK_BYTES..BLOCK_BYTES + 1000].copy_from_slice(&torn[..1000]);
+        Ok(ring.0)
+    }
+
+    #[test]
+    fn the_fixture_ring_is_what_the_encoder_writes() -> Result<(), HardwareError> {
+        let ring = written()?;
+        if std::env::var_os(WRITE).is_some() {
+            std::fs::write(
+                concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../tests/fixtures/log-ring/ring.bin"
+                ),
+                &ring,
+            )
+            .map_err(|error| HardwareError::Failed {
+                device: "fixture",
+                reason: error.to_string(),
+            })?;
+        }
+        assert!(
+            ring == FIXTURE,
+            "tests/fixtures/log-ring/ring.bin is not what the encoder writes; {WRITE}=1 writes it again"
+        );
+        let found: Vec<(u64, u64)> = records(&ring)
+            .into_iter()
+            .map(|(block, record)| (block, record.sequence))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (2, 3),
+                (3, 4),
+                (4, 5),
+                (5, 6),
+                (6, 7),
+                (7, 8),
+                (8, 9),
+                (0, 10)
+            ]
+        );
+        Ok(())
+    }
+}

@@ -17,6 +17,8 @@ boot/
 firmware/
 dumps/
 out/
+# The log ring read off reserved9; the kernel log carries the phone's serial. → ADR 0019, D6.
+/logs/
 
 # Sounds — the operator's own and copies of the ROM's, kept under sounds/ for the host
 # tooling. Neither is ours to redistribute.
