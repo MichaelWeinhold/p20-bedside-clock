@@ -2875,3 +2875,11 @@ restarted it. The ring held the run to the second `panel off` and the RTC armed 
 the next boot read `normal_reset_type=BR_PRESS_10S` and `reboot_reason=BR_PRESS_10S`, and
 wrote no pstore record, as ADR 0019 read under the ROM. Of the 21 records over six runs,
 every CRC held and no line was lost.
+
+## 2026-12-17 — the red LED on a low battery, for issue 76
+
+**`alarmd` was issue 178's**, sha256 `11145d89…7aa0`, the last one recorded as copied
+over `/init` on `system`; nothing was written to the phone for this reading.
+
+**The operator read the red LED with the battery low.** Off the cable it blinked red, and
+with the cable in it did not, as ADR 0013 and issue 76 describe.

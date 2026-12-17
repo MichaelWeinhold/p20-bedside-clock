@@ -81,8 +81,8 @@ window are built; the power-off with its power-on alarm, off the cable only, is 
   radio off. **Built** — issue 71: a suspend draws 4.8 mA.
 - **A low-battery warning while the panel is off.** **Decided** — in ADR 0013: the LED
   blinks red at its lowest current while suspended at or below 20 % off the cable, and the
-  power model does not change for it. **Built, host-tested** — issue 76; the blink has
-  not been read on the phone.
+  power model does not change for it. **Built** — issue 76, and read on the phone in
+  issue 193: off the cable it blinks red, on the cable it does not.
 
 ## P6 — Vibrate
 
