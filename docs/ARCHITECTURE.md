@@ -100,7 +100,19 @@ It turns the panel off with `FBIOBLANK` on that descriptor, never by closing it.
 | `warning` | `Warning`: the indicator lit while the battery reads at or below the 20 % mark off the cable, cleared otherwise and on a battery that cannot be read; written on the first turn and then only on a change, since a write restarts the PMU's blink; an indicator that fails is left alone until the battery changes — ADR 0013, D2 |
 
 The panel is the legacy framebuffer, `/dev/fb0` under our `devtmpfs`, with no DRM (ADR
-0004).
+0004). Its backlight is `/sys/class/leds/lcd_backlight0/brightness`, 4000 after a reboot,
+the bootloader's level; `framebuffer` refuses to open without it. Lighting the panel
+unblanks `fb0` and then writes the brightness, and turning it off powers `fb0` down, which
+takes the backlight with it.
+
+`battery` reads `capacity`, `status`, `voltage_now`, `temp`, `current_now` and `health`
+under `/sys/class/power_supply/Battery`, each value ending in one `\n`, and stops and
+restarts charging by writing `enable_charger` 0 or 1 under
+`/sys/class/hw_power/charger/charge_data`, as the ROM does (ADR 0007, D2 and D3). With
+`enable_charger` 0, `status` reads `Not charging`. `status` says that the cable is in,
+not that the cable powers the phone: with `enable_hiz` 1 in the same directory, USB input
+is cut and the battery carries the phone while `status` still reads `Full`. `enable_hiz` is
+for measuring the draw by hand, and no adapter writes it.
 
 `suspend` arms the RTC by writing `0`, then the epoch, to `wakealarm`, and reads it back:
 the kernel takes an epoch at or before its now as a disarm and reports no error, so only
