@@ -1,6 +1,6 @@
 # 18. Name the project for the bedside clock, and lead the README with its screens
 
-- **Status:** Proposed; D4 amended with a shorter README by issue 168, and without the
+- **Status:** Accepted; D4 amended with a shorter README by issue 168, and without the
   roadmap by issue 167
 - **Date:** 2026-12-19
 - **Issue:** #141
