@@ -1,7 +1,8 @@
 # 18. Name the project for the bedside clock, and lead the README with its screens
 
-- **Status:** Accepted; D4 amended with a shorter README by issue 168
-- **Date:** 2026-11-27
+- **Status:** Accepted; D4 amended with a shorter README by issue 168, and without the
+  roadmap by issue 167
+- **Date:** 2026-12-19
 - **Issue:** #141
 
 ## Context
@@ -109,14 +110,16 @@ In this order:
    It is part of what the project is, so it stays and is stated plainly.
 7. **Documentation, Development, License.** As today.
 
-**The status table leaves the README.** `docs/ROADMAP.md` already lists each phase,
-each research and its ADR, and what is parked. The README links it in one line. The
-table's two stale rows stop being a risk, because no second list of the status is kept.
+**The status table leaves the README.** The closed issues and each ADR's `Status:` line
+are the only record of the status. The table's two stale rows stop being a risk, because
+no list of the status is kept by hand.
 
 **Amended by issue 168**: the operator chose a shorter README. Steps 4 and 6, the
-documentation table and the line linking `docs/ROADMAP.md` are dropped, and step 2 is one
-compact paragraph. What they said stays in ADR 0001, 0002, 0009, 0010, 0012 and 0015,
-and in `docs/ROADMAP.md`.
+documentation table and the line linking the roadmap are dropped, and step 2 is one
+compact paragraph. What they said stays in ADR 0001, 0002, 0009, 0010, 0012 and 0015.
+
+**Amended by issue 167**: the operator chose to delete `docs/ROADMAP.md`. It was a third
+list of what the issues and the ADRs already record.
 
 ### D5. The screens are host renders, kept in `docs/images/` and tied to the fixtures
 
@@ -189,9 +192,9 @@ instead of them.
 pytest, or a new job, to catch what the fixture hashes already catch. *Reopens if* the
 picture drifts from the screens without a fixture changing.
 
-**Keep the status table in the README.** It is a second list of what `ROADMAP.md`
-records. Two of its rows have already gone stale. *Reopens if* `ROADMAP.md` stops
-showing status per phase.
+**Keep the status table in the README.** It is a second list of what the issues and the
+ADRs record. Two of its rows had already gone stale. *Reopens if* a reader needs the
+status in one place that the issue tracker cannot give.
 
 **Pillow for the PNG.** The standard library's `zlib` writes an RGBA PNG in a few lines.
 A package fails ADR 0001, D7's first question. *Reopens if* the pictures need resampling
@@ -206,6 +209,6 @@ or text that the example cannot draw.
   once a debug `/init` built after the rename is on the phone.
 - **Every fixture change on the three list screens renders the picture again** in the
   same PR. The pytest enforces it.
-- **`docs/ROADMAP.md` becomes the only place the status is kept.** The README links it.
+- **The issues and the ADRs are the only place the status is kept.** No file lists it.
 - **The follow-ups are filed under this issue**: the rename, the renders, and the README
   with the social preview.
