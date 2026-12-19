@@ -106,5 +106,3 @@ refused with `GH013: Repository rule violations`.
 
 ⚠️ A ruleset edit is the only thing that makes a check **block** a merge; a workflow on its own
 is a visible red.
-
-→ `docs/device-history/github.md` for the record.

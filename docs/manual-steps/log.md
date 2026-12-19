@@ -4,7 +4,7 @@
 14680064 bytes): a boot record, a pstore record when pstore held a file, the kernel's log
 before every suspend, power-off and reboot into TWRP, and a panic record. Nothing on the
 phone is hand-made for it; `reserved9` was backed up before its first write, and its role
-is in [docs/device-history/phone.md](../device-history/phone.md). → ADR 0019.
+is in [partitions.md](partitions.md). → ADR 0019.
 
 **Read it.** Reach TWRP from the settings row, so pstore is kept as well, then on the Mac:
 
@@ -24,12 +24,12 @@ loss mid-write; the records before it are whole.
 
 ⚠️ The kernel log carries `androidboot.serialno`, the alarms' times and the battery's
 state. Keep a ring under `logs/` or `~/Local/p20-backups/`, both off git; never commit
-it, paste it into an issue or attach it to one. A line quoted into
-`docs/device-history/` carries no serial. → ADR 0019, D6; `docs/SECURITY.md`.
+it, paste it into an issue or attach it to one. A line quoted anywhere carries no serial.
+→ ADR 0019, D6; `docs/SECURITY.md`.
 
 ⚠️ The ring holds about three days of boots and wraps; read it soon after the run that
 went wrong.
 
 **Undo.** Nothing to undo: the read changes nothing on the phone.
 
-The readings: [docs/device-history/phone.md](../device-history/phone.md), issue 178.
+The readings: issue 178.

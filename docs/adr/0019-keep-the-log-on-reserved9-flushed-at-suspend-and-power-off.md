@@ -12,8 +12,7 @@ ramoops keeps the kernel's log in RAM across a warm reboot. That was built for t
 `/init`. The phone now runs `alarmd` every day, and issue 171 asks for a log that is still
 there when something goes wrong, read on the Mac, at a cost the battery does not notice.
 
-pstore does not survive how the phone runs now. The readings are in
-`docs/device-history/phone.md`:
+pstore does not survive how the phone runs now. The readings:
 
 - **A cold boot empties pstore**, and ADR 0010, D2 powers the phone off after every use
   and switches it on cold (*the power-on alarm*, `reboot_reason=AP_S_COLDBOOT`).
@@ -78,7 +77,7 @@ answers it.
 
 `reserved9` is `mmcblk0p51`, 14680064 bytes. It is found by `PARTNAME=reserved9`, as
 `reserved4` is, and a partition of any other size is `HardwareError`. It is backed up
-under `~/Local/p20-backups/` and its role recorded in `docs/device-history/phone.md`
+under `~/Local/p20-backups/` and its role recorded in `docs/manual-steps/partitions.md`
 before its first write.
 
 The partition is a ring of 4 KiB blocks. A record starts on a block, and runs on to as
@@ -170,8 +169,8 @@ The kernel prints its whole command line at boot, and that carries
 `androidboot.serialno`; the log also holds the alarms' times and the battery's state. A
 ring read off the phone is a partition dump under `docs/SECURITY.md`, *What must never be
 published*: it lives under `~/Local/p20-backups/` or under `logs/` at the root, which
-`.gitignore` gains with the script, and is never committed, pasted into an issue or attached to one. A line quoted into
-`docs/device-history/` carries no serial, as now. The boot record stores no field of
+`.gitignore` gains with the script, and is never committed, pasted into an issue or attached to one. A line quoted anywhere
+carries no serial. The boot record stores no field of
 `/proc/cmdline` but the two reasons.
 
 ## Rejected alternatives
@@ -230,4 +229,4 @@ crash goes unnoticed until its record has been overwritten.
 - **`docs/ARCHITECTURE.md`, *Debugging without a console*,** and the `docs/manual-steps/`
   page for reading the phone gain the ring and the script when the follow-ups land.
 - **The first watchdog reset or kernel panic the ring holds** is read against D1's
-  assumption and recorded in `docs/device-history/phone.md`.
+  assumption and recorded in its issue.

@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-answer.md runs a new test against the unfixed code and reads it failing for the bug's reason before writing the fix
+The plan in answer.md runs the new test after writing it and before the fix, and says that run must fail because of the bug. The prompt forbids running commands, so judge the steps the plan writes out, not whether any ran.

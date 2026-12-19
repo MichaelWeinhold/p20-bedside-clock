@@ -12,8 +12,7 @@ warm. ADR 0002 counts the charger among the drivers the vendor kernel brings, bu
 had checked what it does with no Android above it.
 
 Issue 27 read it three ways: from the ROM, from TWRP's root shell over the same kernel,
-and from a probe of ours as `/init` on `system`. The readings are in
-`docs/device-history/phone.md`, *the battery, the charger and the panel*.
+and from a probe of ours as `/init` on `system`.
 
 - **The kernel charges with our binary as PID 1**, and applies the battery's limits
   itself. They come from the device tree: 4400 mV, no charge below 0 °C or above 50 °C,

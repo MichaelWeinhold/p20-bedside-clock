@@ -21,7 +21,6 @@ The findings are in issue 141's *Scope*. In short:
     prefix.
   - It is also in `Cargo.toml`'s `repository`, `pyproject.toml`'s package name, the
     README's badge and `docs/manual-steps/github.md`'s `gh` calls.
-  - About ten readings in `docs/device-history/` carry it.
 - **The description says alarm clock only.** Two topics are wrong: `initramfs`
   contradicts ADR 0006, and `postmarketos` was rejected by ADR 0002.
 - **The README shows the process before the product.**
@@ -75,7 +74,6 @@ The rename reaches every place the name is used:
   - `pyproject.toml`'s `p20-bedside-clock-tools`, and `uv.lock` with it.
   - `tests/test_check_dependencies.py`.
   - The `gh` calls in `docs/manual-steps/github.md`.
-- **Not changed: `docs/device-history/`.** A reading is recorded as the phone printed it.
 - **Outside the repository**, the operator's own step:
   - the GitHub rename, which redirects the old URL;
   - the local checkout's directory, if it is renamed. The agent client's per-project
@@ -154,7 +152,7 @@ state, with how to repeat it.
 - **No** badge wall, emoji bullets, marketing words ("blazing", "powerful", "modern"),
   or a "features" checklist with ticks.
 - **No section addressed to recruiters.** No "skills demonstrated", no tech-stack logos.
-- The README says what is on the phone and what is not, as `docs/device-history/` does.
+- The README says what is on the phone and what is not, as `docs/manual-steps/` does.
   It names nothing that is only decided as built.
 - It keeps the voice the docs already have: short declarative sentences, the reasons
   linked to their ADR.

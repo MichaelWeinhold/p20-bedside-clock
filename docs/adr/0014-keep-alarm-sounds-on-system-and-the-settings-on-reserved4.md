@@ -14,8 +14,7 @@ the phone, and its children #80, #81 and #83 add saved alarms, saved timers and 
 power-off toggle to the record.
 
 Playing a sound is #14's, parked. This ADR decides only where sounds and settings are
-kept. The readings, from TWRP on 2026-11-21, are in `docs/device-history/phone.md`,
-*alarm sounds on `system`*:
+kept. The readings, from TWRP on 2026-11-21, were taken for issue 82:
 
 - **`system` already holds the ROM's alarm sounds**: eleven Ogg Vorbis files in
   `/system/media/audio/alarms`, 44.1 kHz stereo, 1.5 s to 23.7 s, 3016 KiB in all, and 15

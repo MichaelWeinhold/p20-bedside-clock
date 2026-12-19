@@ -27,8 +27,8 @@ rule.
 
 Invariants and commands go in `AGENTS.md`, rationale in `README.md`, decisions in
 `docs/adr/`, procedures in skills, a rule for one directory in a path-scoped rule, and
-what must hold whatever an agent decides in settings or hooks. Two full copies of one thing
-drift apart.
+what must hold whatever an agent decides in settings or hooks. Two full copies of one
+thing drift apart.
 
 ### D4 — `AGENTS.md` holds the kit's rules, and `CLAUDE.md` adds a repository's own
 

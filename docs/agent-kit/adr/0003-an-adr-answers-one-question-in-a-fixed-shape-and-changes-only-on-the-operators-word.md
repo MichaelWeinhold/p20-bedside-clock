@@ -1,25 +1,28 @@
-# 3. An ADR answers one question, in a fixed shape, and is frozen once accepted
+# 3. An ADR answers one question in a fixed shape and changes only on the operator's word
 
-- **Status:** Proposed
-- **Date:** 2026-11-30
+- **Status:** Accepted
+- **Date:** 2026-12-18
 - **Issue:** #5
 
 In the context of a decision log agents read more than the operator does, facing records
-that drift in shape and grow into specs, we decided for one question per ADR in MADR's
-core shape, opened by a Y-statement, in direct positive sentences, frozen once accepted
-and checked by our own script, and against MADR verbatim, living records and ADR tools, to
-achieve a record an agent reads by position and trusts, accepting a new ADR per change.
+that drift in shape and keep parts no longer in force, we decided for one question per ADR
+in MADR's core shape, opened by a Y-statement, in direct positive sentences, a part
+deleted once the operator calls it outdated, held by a script, and against MADR verbatim,
+supersession chains, ADR tools and a gate on the status, to achieve a record an agent
+trusts as in force, accepting that a deleted part's reasoning lives only in git history.
 
 ## Context
 
-- **Nothing defines an ADR's shape here**, so each copies the last: ADR 0001 and ADR 0002
-  differ in header, heading and where alternatives sit (read on `main` and on PR 4).
-- **The base repository the kit was taken from drifted further**, by issue 5's opening
-  survey, not re-checked here: ADRs amended in place up to eight times, 226-line records.
+- **Nothing defined an ADR's shape here**, so ADRs 0001 and 0002 differed in header,
+  heading and where alternatives sit (read on `main` and on PR 4, 2026-11-27).
 - **Practice agrees** (November 2026): short, numbered, one decision each, by the code,
   append-only with supersession linked both ways (Nygard, Fowler, MADR 4, AWS, Microsoft,
   Google Cloud; UK GDS alone asks for updates); a fixed status, the options weighed, a
   re-evaluation trigger, a confirmation; an index and an `AGENTS.md` entry (Netflix).
+- **The operator decides an ADR in words** (issue 94), parks an undecided one (issue 87),
+  and deletes an outdated part, never marking it superseded (issues 9, 52).
+- **A required check reaches a taking repository only by a ruleset changed by hand**
+  (ADR 0013), and the operator wants a kit change to arrive by sync alone (issue 99).
 - **Agents follow what is loaded, stale or not**: a loaded rule beat code examples 117/120
   to 0/120 (Zhu et al.); a stale instruction file beat the code in 90% of cases (Xu, Wu).
 - **Agents follow a direct, positive sentence best**: "Add …" 72% against "Never …" 17%
@@ -37,7 +40,7 @@ Every ADR is `docs/adr/NNNN-<slug>.md`, with these parts in this order:
 | Part | Holds | Required |
 |---|---|---|
 | `# N. <title>` | the decision as a statement | always |
-| header | `Status`, `Date`; `Issue` on a research ADR; `Supersedes`, `Superseded in part` when they apply | always |
+| header | `Status`, `Date`; `Issue` on a research ADR | always |
 | Y-statement | one paragraph: *In the context of … facing … we decided for … and against … to achieve … accepting …* | always |
 | `## Context` | bullets of facts the code cannot show, sourced where read | always |
 | `## Decision` | `### D1 — …` onward | always |
@@ -54,27 +57,20 @@ ADR that answers none leaves it out. `docs/adr/template.md` holds the skeleton.
 ### D2 — An ADR answers one question; D1…Dn are the parts of its answer
 
 A research issue with independent questions gets one ADR each, and so does a part that
-could be superseded alone. D-numbers stay, so rules keep citing `ADR n, Dm`.
+could be decided or deleted alone. D-numbers stay, so rules keep citing `ADR n, Dm`.
 
 ### D3 — Each decision opens with one direct, positive sentence
 
-Each `### Dn` and the title state what holds: "A changed decision is a new ADR", not "an
-accepted ADR is never edited" nor "if a decision changes, …". The reason follows in its
+Each `### Dn` and the title state what holds: "An ADR answers one question", not "an ADR
+never answers two" nor "if an ADR answers two questions, …". The reason follows in its
 own sentence. Context, options, consequences and sources are bullets or table rows.
 
-### D4 — An accepted ADR is frozen
+### D4 — An accepted ADR changes only when the operator calls a part outdated
 
-An accepted ADR changes only in its header, a broken link or a typo. A changed decision is
-a new ADR with `Supersedes: ADR n`, or `ADR n, Dm` for one part; the old one becomes
-`Superseded by ADR m`, or gains `Superseded in part: Dm by ADR m` in its header and on
-that part's heading. How something works now lives in `README.md` and instruction files.
-
-### D5 — Status is a fixed value, and acceptance is the operator's commit
-
-The values are `Proposed`, `Accepted`, `Rejected`, `Deprecated`, `Superseded by ADR NNNN`.
-An ADR is written `Proposed` on its pull request, and the operator decides by a commit
-there that sets `Status` and `Date`. Then it merges, a rejected ADR too, so its reasoning
-stays. `main` holds decided ADRs only, and `Date` is the last status change.
+The operator calls a part outdated, or asks for a change in words. The change sets the ADR
+back to `Proposed`, deletes the part and leaves its number unused; a replacement comes
+only when the operator names one. Nothing is marked superseded: a marked part is still
+loaded and followed. How it works now lives in `README.md` and instruction files.
 
 ### D6 — An ADR fits in 150 lines
 
@@ -86,11 +82,10 @@ an agent reads it whole. A record that needs more holds more than one question (
 `scripts/check_adrs.py --write` writes `docs/adr/README.md`, one line per ADR: number,
 title, status. The check fails while the file differs; `AGENTS.md` sends agents there.
 
-### D8 — A script holds the shape, a pull-request gate holds the freezing
+### D8 — A script holds the shape
 
 `scripts/check_adrs.py` runs in the local checks and the `check` job, on the file name,
-header, Y-statement, part order, ceiling and index. A pull-request gate stays red while an
-ADR in the diff is `Proposed`, or while an accepted one changes outside its header.
+header, status, Y-statement, part order, ceiling and index.
 
 ### D9 — A rule an agent must follow is in an instruction file; the ADR holds why
 
@@ -98,11 +93,11 @@ A directive lives in `AGENTS.md`, a skill or a path rule, with `→ ADR n, Dm`, 
 `## Confirmation` names that file. Writing an ADR is the `writing-an-adr` skill, whose
 description loads at startup: copy the template, fill it by D1 to D6, run the check.
 
-### D10 — The skill is tested on ADRs 0001 and 0003, and writes ADR 0002
+### D10 — The operator's word sets the status: `Accepted`, `Rejected` or `Parked`
 
-ADR 0001 takes the shape here, every decision and number kept, its prohibitions positive.
-Once built, the skill re-creates ADRs 0001 and 0003 as its test, before the D8 gate: the
-one change outside D4, decisions kept. ADR 0002 is rewritten with it before it is decided.
+An ADR is written `Proposed`; the operator decides it in words, and the agent commits that
+`Status` and `Date`, quoting the word in the pull request. A rejected or parked ADR merges
+too, so its reasoning stays. Only `Accepted` is in force; `Proposed` never reaches `main`.
 
 ## Rejected alternatives
 
@@ -111,42 +106,47 @@ one change outside D4, decisions kept. ADR 0002 is rewritten with it before it i
 | MADR 4 verbatim | Its YAML front matter needs a parser the standard library lacks, and reads `Issue: #5` as empty, since `#` opens a comment; pros and cons per option double the length | a tool the kit adopts reads front matter |
 | Nygard's five parts | no alternatives, no confirmation, no re-evaluation trigger | never |
 | Structured records (YADR) | prose in YAML strings reads and diffs worse than markdown; new, with little uptake, and nothing here consumes it | a client or harness consumes structured records |
-| Living records, updated in place (UK GDS) | an edited record reads as the current spec, and agents follow a stale file over the code | a supersession chain passes three hops |
-| One decision per file, no D-numbers | every rule cites `ADR n, Dm`, and the parts of one answer read together | an ADR collects two `Superseded in part` lines |
+| Frozen ADRs, a change as a new ADR that supersedes the old (Nygard, MADR, AWS) | a superseded part stays loaded and followed as if in force, and the operator chose deletion | an agent needs a deleted part's reasoning that git history does not give it |
+| Living records, updated in place by anyone (UK GDS) | an edited record reads as the current spec, and agents follow a stale file over the code | the operator wants agents to keep ADRs current unasked |
+| One decision per file, no D-numbers | every rule cites `ADR n, Dm`, and the parts of one answer read together | an ADR loses half its D-numbers to deletions |
 | Decisions in commit trailers (Lore) | it records why per commit, beside an ADR rather than in its place; untested beyond its proposal; costs the one-line commit rule | a study shows agents use the trailers |
 | adr-tools or Log4brains | a CLI and a static site, for one maintainer whom the script and GitHub's view already serve | the log needs search or a site beyond GitHub's view |
 | Controlled syntax (EARS) for decisions | its *When … shall* is the conditional form agents followed least | a study shows a conditional followed as well as a direct sentence |
 | A prose linter (Vale) | a Go binary beside `git` and `gh`, for checks the script can hold | the log gains authors and its style drifts |
 | `Proposed` as pull-request state only | an agent reading a branch has to see that the ADR is not in force | never |
+| A required pull-request gate, red while an ADR in the diff reads `Proposed` | every repository that takes the kit adds it to its ruleset by hand, to stop an accident `writing-an-adr` already prevents | a required check reaches a taking repository by sync alone, or an undecided ADR merges |
+| A gate on an accepted ADR's body changing | the final diff of a change the operator accepted again reads the same as one nobody decided | a check can tell the operator's commit from an agent's |
 | A confidence field (Microsoft, Fowler) | *Reopens if* already says when to look again | the operator accepts a decision as a guess |
 | The style as a path rule on `docs/adr/**` | it loads once an ADR is read, and an agent creating one may read none | the client loads path rules for a file being written |
 | "AI usage notes" (Netflix) | D9 puts the directive where the harness loads it | agents act on an ADR's wording over the rule that cites it |
+| A folder for parked ADRs | it repeats the status and can disagree with it, a decided ADR moves and its links break, and a rejected ADR on `main` misleads the same way | agents take a parked ADR as in force although its status says otherwise |
+| Only the operator sets a status: by a commit of their own, a hook that refuses the agent's edit, or a second identity for the agent | every ADR waits for the operator to edit a file, or for a second identity, for a decision already given in words | an agent sets a status the operator did not decide |
+| A rejected ADR's pull request closed unmerged | its reasoning and *Reopens if* leave `main`, and an agent proposes it again blind | rejected ADRs crowd the index |
 
 ## Consequences
 
 - **Good:** an agent finds the decision in the first paragraph, the rest by position.
-- **Good:** the log stays true to what was decided and when, and the index tracks it.
-- **Bad:** a new file per changed decision, two more checks, and an ADR pull request that
-  stays red until the operator decides.
+- **Good:** every part on `main` is in force, or its ADR's status says it is not.
+- **Bad:** a deleted part's reasoning is in git history alone.
+- **Bad:** only `writing-an-adr` holds an undecided ADR off `main`; nothing stops one
+  merged on green alone.
 - **Bad:** a Y-statement takes work; one that will not come out marks an unclear decision.
 
 ## Confirmation
 
-- D1, D6, D7: `scripts/check_adrs.py`, in the `## Tooling` block and the `check` job.
-- D4, D5: the pull-request gate of D8, required by the ruleset.
-- D2, D3, D9: the `writing-an-adr` skill, and `AGENTS.md`, *Where a new rule goes*.
-- D10: ADRs 0001 and 0003 in follow-up 2, ADR 0002 on PR 4.
+- D1, D6, D7, D8: `scripts/check_adrs.py`, in the `## Tooling` block and the `check` job.
+- D10: `writing-an-adr`.
+- D2, D3, D4, D9: `writing-an-adr`, and `AGENTS.md`, *Where a new rule goes*.
 
 ## Follow-ups
 
-Filed as sub-issues of issue 5 once this ADR is accepted, and worked in this order:
+Filed as sub-issues of issue 5:
 
-1. `scripts/check_adrs.py` with tests and `--write`, in the local checks and `checks.yml`,
-   and the `docs/adr/README.md` it writes (D1, D6, D7, D8).
-2. `docs/adr/template.md` and the `writing-an-adr` skill, tested by re-creating ADRs 0001
-   and 0003; `grooming-an-issue`, `feature-lifecycle` and `AGENTS.md` point at it (D1, D3,
-   D5, D9, D10).
-3. The pull-request gate for `Proposed` and frozen ADRs, required by the ruleset (D8).
+1. The template (issue 9) and `writing-an-adr` (issue 12), tested on ADR 0001 (issue 13);
+   all merged (D1, D3, D4, D9).
+2. `scripts/check_adrs.py`, its tests and the index it writes, in the local checks and
+   `checks.yml` (issue 8; D1, D6, D7, D8, D10).
+3. `Parked` in `writing-an-adr` (issue 10); ADR 0012 decided (issue 88).
 
 ## Sources
 

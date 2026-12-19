@@ -13,7 +13,9 @@ GH: Final = "gh"
 PR_FIELDS: Final = "number,body,files,closingIssuesReferences"
 ISSUE_FIELDS: Final = "number,labels"
 BUG: Final = "bug"
-TESTS: Final = "tests/"
+TEST_DIRECTORIES: Final = ("tests", "test", "__tests__")
+TEST_NAMES: Final = ("test_*.py", "*_test.*", "*.test.*", "*.spec.*")
+TEST_NAME: Final = re.compile(r"^(?:test_.+\.py|.+_test\.[^./]+|.+\.(?:test|spec)\.[^./]+)$")
 ESCAPE: Final = re.compile(r"^No reproduction:[ \t]*\S", re.MULTILINE)
 
 
@@ -45,6 +47,13 @@ def text(value: object, where: str) -> str:
     return value
 
 
+def is_a_test(path: str) -> bool:
+    *directories, name = path.split("/")
+    return any(part in TEST_DIRECTORIES for part in directories) or (
+        TEST_NAME.match(name) is not None
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class PullRequest:
     number: int
@@ -54,7 +63,7 @@ class PullRequest:
 
     @property
     def changes_a_test(self) -> bool:
-        return any(path.startswith(TESTS) for path in self.paths)
+        return any(is_a_test(path) for path in self.paths)
 
     @property
     def waives_reproduction(self) -> bool:
@@ -97,9 +106,10 @@ def verdict(pull: PullRequest, bugs: list[int]) -> str | None:
         return None
     listed = ", ".join(f"#{number}" for number in bugs)
     return (
-        f"PR #{pull.number} fixes {BUG} {listed} and changes no file under {TESTS}. "
-        "Add the test that reproduced the bug, or, when no test can, a line in the PR "
-        "body reading 'No reproduction: <why>'."
+        f"PR #{pull.number} fixes {BUG} {listed} and changes no test file: none is under "
+        f"{', '.join(f'{name}/' for name in TEST_DIRECTORIES)} or named "
+        f"{', '.join(TEST_NAMES)}. Add the test that reproduced the bug, or, when no test "
+        "can, a line in the PR body reading 'No reproduction: <why>'."
     )
 
 

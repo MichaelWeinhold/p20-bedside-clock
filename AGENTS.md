@@ -28,15 +28,14 @@ writes for itself is folded in or deleted, never left as a truth nobody sees.
 
 ## Shipped files
 
-**Never edit a file `agent-kit.lock` lists.** `scripts/agent_kit.py check` fails on it:
-make the change in the kit, and take it with the next sync. → kit ADR 0002, D3.
+**Change a file `agent-kit.lock` lists in the kit, never here**, and take it with the
+next sync; `scripts/agent_kit.py check` fails on an edit here. → kit ADR 0002, D3.
 
 **Give a shipped script a fact of this repository in `[tool.agent-kit]`** in
 `pyproject.toml`; a key left out takes its default. → kit ADR 0002, D1.
 
 | Key | What it is | Default |
 |---|---|---|
-| `history` | the directory a manual-steps file's records move to | none |
 | `manifests` | the manifests the dependency gate reads: `pyproject.toml`, `package.json`, `Cargo.toml` | `["pyproject.toml"]` |
 | `required-checks` | the checks the branch ruleset requires; each `checks / <job>` is a job in `checks.yml` | the kit's five, below |
 
@@ -44,7 +43,8 @@ make the change in the kit, and take it with the next sync. → kit ADR 0002, D3
 
 **Read `docs/adr/` for any decision you are about to revisit.** It records what
 was rejected and the condition that would reopen it. A `kit ADR <n>` is in
-`docs/agent-kit/adr/`, or in `docs/adr/` in the kit itself. → kit ADR 0014, D1.
+`docs/agent-kit/adr/`, or in `docs/adr/` in the kit itself; that folder's `README.md`
+lists each with its status. → kit ADR 0014, D1; kit ADR 0003, D7.
 
 **Only an `Accepted` ADR is in force.** Read a `Proposed` one as background, never as a
 decision to follow.
@@ -72,9 +72,9 @@ These are mechanisms, and hold whether or not a procedure is read:
 - `.claude/hooks/git_commit_guard.py` refuses a commit on `main`, a branch named none of
   `<type>/` for a Conventional Commits type, or a branch this session did not switch to;
   a message with a body; a malformed prefix; and any AI author, co-author or session
-  trailer.
+  trailer. → kit ADR 0016, D1.
 - `.claude/hooks/edit_guard.py` refuses an edit in a checkout of this repository on a
-  branch the commit guard would refuse a commit on.
+  branch the commit guard would refuse a commit on. → kit ADR 0016, D3.
 - `.claude/hooks/pre_push_checks.py` refuses a `git push` until
   `scripts/run_checks.py` passes, which runs the `## Tooling` block in `CLAUDE.md`.
 - `.claude/hooks/format_python.py` runs `ruff format` on a `.py` file after each edit in
@@ -85,18 +85,19 @@ These are mechanisms, and hold whether or not a procedure is read:
 on `main`. → kit ADR 0007, D1.
 
 **Run the `## Tooling` block locally before every push**; CI confirms a green result,
-never discovers it. **Never merge a PR whose pipeline has not finished, and never bypass
-the ruleset.** **Hand a green PR to the operator and merge it only on their word**, or on
-green by itself when they said beforehand they will not look at it. → kit ADR 0001, D7.
+never discovers it. **Merge a PR only once its pipeline has finished green, and only
+through the ruleset.** **Hand a green PR to the operator and merge it only on their
+word**, or on green by itself when they said beforehand they will not look at it.
+→ kit ADR 0001, D7.
 
 **Add a package only when it is worth it.** Its PR answers kit ADR 0009, D1's six
 questions in a `## Dependency: <name>` section per package; a version bump needs none.
 
 ## Testing
 
-**Never let a test reach GitHub.** → `.claude/rules/testing.md`.
+**Keep every test off GitHub.** → `.claude/rules/testing.md`.
 
 ## Secrets
 
-**Never commit `.env` or a credential file.** `checks / secrets` fails the build if one
-is tracked.
+**Keep `.env` and every credential file untracked**; `checks / secrets` fails the build
+if one is tracked.

@@ -39,8 +39,7 @@ onto a 1080×2280 frame:
 | `fontdue`, both fonts embedded | 426 496 bytes | +82 216 |
 
 13 221 of the frame's 110 725 lit pixels came out grey, the same on the Mac and on the
-phone. The phone's reading, from TWRP, is in `docs/device-history/phone.md`, *glyph
-rasterising on the Kirin 659*:
+phone. The phone's reading, from TWRP, was taken for issue 95:
 
 - **The glyphs cost 12.9 ms per frame** on cpu0 at 1709 MHz, over a 1.65 ms fill.
   `fontdue` costs 0.6 ms more.

@@ -16,10 +16,10 @@ TIMEOUT: Final = 280
 
 
 def push_directory(segment: list[str], cwd: str) -> str | None:
-    found = subcommand(segment)
+    found = subcommand(segment, Path(cwd))
     if found is None:
         return None
-    name, arguments = found
+    name, arguments, _ = found
     if name != "push" or DELETING.intersection(arguments):
         return None
     directory = Path(cwd)

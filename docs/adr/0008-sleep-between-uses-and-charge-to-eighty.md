@@ -12,8 +12,7 @@ battery's wear came from being held full, and the panel cost mains power. The op
 runs it on its battery instead, and charges it now and then. The question becomes how
 long a charge lasts, and how a charge spares the old cell. Issue 39 asks it.
 
-The readings are ADR 0007's, in `docs/device-history/phone.md`, *the battery, the charger
-and the panel*. Of 2283 mAh:
+The readings are ADR 0007's, taken for issue 27. Of 2283 mAh:
 
 | State | Draw | A charge lasts |
 |---|---|---|

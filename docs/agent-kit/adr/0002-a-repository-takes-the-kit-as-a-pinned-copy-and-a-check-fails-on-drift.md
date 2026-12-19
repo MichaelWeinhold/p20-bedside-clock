@@ -1,7 +1,7 @@
 # 2. A repository takes the kit as a pinned copy, and a check fails on drift
 
 - **Status:** Accepted
-- **Date:** 2026-12-14
+- **Date:** 2026-12-16
 - **Issue:** #1
 
 In the context of several repositories that run one agent workflow, facing copies of it
@@ -114,7 +114,7 @@ Filed as sub-issues of issue 1 once this ADR is accepted:
    `CLAUDE.md`, and `check_instructions.py` asserts the imports (D4).
 3. ADR 0004, D1 changed by `writing-an-adr`, on the operator's word (D4).
 4. The shared files read a repository's own facts from its `CLAUDE.md` or
-   `[tool.agent-kit]`: history directories, dependency manifests, check names (D1).
+   `[tool.agent-kit]`: dependency manifests, check names (D1).
 5. The most developed repository takes the kit, then the two other workflow repositories
    (D2).
 6. The light setup for the repositories the operator names (D6).

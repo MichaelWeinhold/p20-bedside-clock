@@ -17,8 +17,8 @@ What `AGENTS.md` names as file paths, this client loads for you:
 | `.claude/hooks/edit_guard.py` | before every `Edit`, `Write` and `NotebookEdit` call |
 | `.claude/hooks/format_python.py` | after every `Edit` and `Write` call |
 
-**Never write a rule that only works when this client loads it** — another agent
-opens those files itself.
+**Write every rule for an agent that opens those files itself**, never one that only
+works when this client loads it.
 
 This client also writes `.claude/settings.local.json` on an "always allow"
 answer — not gitignored, so a status read shows it. Fold it into

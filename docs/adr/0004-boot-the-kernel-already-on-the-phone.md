@@ -9,7 +9,7 @@
 ADR 0002 keeps a vendor kernel and replaces the userspace, and leaves open which build.
 There were three candidates: the kernel in the image the phone boots today, a postmarketOS
 `huawei-anne` port, and Huawei's published source. Each was read on 2026-11-11; the
-phone's own readings are in `docs/device-history/phone.md`.
+phone's own readings were taken for issue 6.
 
 The phone runs an unofficial LineageOS build for Android 9. Its image is in the partition
 named `kernel` — the phone has no `boot` partition — and holds a header-v0 image with a

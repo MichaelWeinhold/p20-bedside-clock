@@ -139,7 +139,7 @@ chosen WAV from `/system/media/audio/alarms`, and a start with none loaded is re
 `AlarmSounds` lists that directory's files whose names `SoundName` takes (ADR 0014, D4). It then replays the
 DSP's messages, once. A start within 5 s of the replay waits out the rest: a stream the
 DSP is sent sooner plays at an eighth of its speed, unheard, and its watchdog fires when
-the stream ends (`docs/device-history/phone.md`, issue 92). Each start writes the
+the stream ends (issue 92). Each start writes the
 defaults and then the speaker's controls, less `CLASSD_VOLTAGE_CONFIG`, which refuses its
 value, asks for 16-bit 48 kHz stereo in two periods of 960 frames, checks that the kernel
 kept them, and loops the sound on a thread of its own, preparing again after an underrun.

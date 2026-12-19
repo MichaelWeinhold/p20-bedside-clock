@@ -9,8 +9,8 @@ The `check` job in `checks.yml` runs exactly the `## Tooling` block of `CLAUDE.m
 that order, after its `uv sync --locked`. `scripts/check_instructions.py` compares the two
 lists for **equality**, so add a flag on both sides or neither. → kit ADR 0005, D1.
 
-**Never skip a check, mark it `continue-on-error`, or make it conditional on the changed
-paths.**
+**Run every check on every pull request, and let each one fail it** — never skipped,
+marked `continue-on-error`, or conditional on the changed paths.
 
 ## What the job stands on is pinned
 
@@ -21,8 +21,8 @@ paths.**
 - **`uv sync --locked`, never a bare `uv sync`**, so a missing relock reddens a pull
   request.
 
-The `secrets` job pipes `git ls-files` through `git check-ignore`. **Never give it a list
-of its own**; `.gitignore` is the single statement of what must never be tracked.
+The `secrets` job pipes `git ls-files` through `git check-ignore`. **Let `.gitignore`
+alone say what must never be tracked**, never a list of the job's own.
 
 ## One file, its entry points
 
@@ -32,7 +32,7 @@ call rather than copy. Every repository has at least these two:
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `pr.yml` | PR into `main` | The checks. This is the green light on a PR. |
-| `main.yml` | push to `main` | The checks. **Never publishes anything.** |
+| `main.yml` | push to `main` | The checks. **It publishes nothing.** |
 
 **Adding a check means editing `checks.yml` and the `## Tooling` block in `CLAUDE.md`, in
 the same commit.** `checks.yml` and its two entry points stay each repository's own.
@@ -48,7 +48,7 @@ the same callers, pinned to the kit's commit. → kit ADR 0013, D1.
 |---|---|---|
 | `pr-closes.yml` | any PR, including on `edited` | One gate on the PR's closing references. |
 | `pr-dependencies.yml` | any PR, including on `edited` | One gate: each package new in a manifest `manifests` in `[tool.agent-kit]` names has its `## Dependency:` section in the PR body. → kit ADR 0009, D1. |
-| `pr-bug-test.yml` | any PR, including on `edited` | One gate: a PR closing a `bug` issue changes a file under `tests/`, or its body has a line `No reproduction: <why>`. |
+| `pr-bug-test.yml` | any PR, including on `edited` | One gate: a PR closing a `bug` issue changes a test file — one under a `tests/`, `test/` or `__tests__/` directory, or named `test_*.py`, `*_test.*`, `*.test.*` or `*.spec.*` — or its body has a line `No reproduction: <why>`. |
 | `close-finished-parent.yml` | an issue closed | Closes its parent, and that parent's, once every sub-issue is closed. |
 
 - **Grant permissions in the caller.** A called workflow can only lower them, so the
@@ -70,9 +70,14 @@ Two kinds of check stay out of the `check` job:
 
 ## Releases
 
-A release of the kit is a tag on `main`, cut by hand; nothing in the pipeline publishes
-or tags. → kit ADR 0008, D1. A repository that deploys from a branch of its own states
-how in a rule of its own.
+A release of the kit is a tag on `production`, which takes `main` by a merge-commit pull
+request on the operator's word; the kit's `production.yml` then cuts the tag.
+→ kit ADR 0008, D2; kit ADR 0019. A repository that deploys from a branch of its own
+states how in a rule of its own.
+
+In the kit, `pr.yml` also gates a pull request into `production`, and `production.yml`
+checks each push to it. **Grant `contents: write` to its `tag` job alone**, which runs
+`scripts/tag_release.py` after the checks. → kit ADR 0019, D1–D5.
 
 The operator then offers it from the kit by its `rolling-out-a-release` skill. A
 repository that takes the kit receives it as one issue and one pull request, judged by its
@@ -80,8 +85,8 @@ own pipeline. → kit ADR 0015.
 
 ## Adding a check that touches history
 
-**Never add a check that grades commits already on `main`.** A check scoped to the
-commits in a PR is fine.
+**Scope a check that grades commits to the ones in the pull request**, never those
+already on `main`.
 
 A check that grades files as they are now is fine **if the change that adds it also
 brings those files into shape** — fix first, then check.

@@ -9,7 +9,7 @@
 The panel marks a low battery only while it is lit (ADR 0008, D3). Issue 64 asks whether
 the notification LED beside the earpiece can warn of one while the panel is off. Under
 ADR 0010, D2 the phone is then suspended for two minutes and powered off after them. The
-readings are in `docs/device-history/phone.md`, *the notification LED*; the source is
+readings were taken for issue 64; the source is
 `drivers/leds/hisi_leds.c` in `Abdelhay-Ali/android_kernel_huawei_hi6250_KernelSU`.
 
 | Question | Answer |
@@ -84,5 +84,5 @@ unusable.
   in `alarm-core` (D1, D2, D4).
 - **Under ADR 0010, D2 the warning is short**: two minutes after each use. It is worth
   most once suspending whenever the phone is not in use is taken.
-- `docs/device-history/phone.md` records the sysfs behaviour the adapter depends on: the
+- `docs/manual-steps/indicator.md` records the sysfs behaviour the adapter depends on: the
   shared timing register, and the last delay written surviving alone.

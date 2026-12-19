@@ -81,5 +81,4 @@ the count of files beside them whose sha256 did not change; a second run prints
 **Undo.** From TWRP, `rm /mnt/sys/system/media/audio/alarms/<name>.wav` with `system`
 mounted read-write.
 
-The readings: [docs/device-history/phone.md](../device-history/phone.md), issues 14, 87
-and 91.
+The readings: issues 14, 87 and 91.
