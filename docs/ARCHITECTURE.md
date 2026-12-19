@@ -63,13 +63,10 @@ crates/
                 cable, saves a changed list and reboots into recovery when asked, writes
                 the log ring at boot, before each suspend, power-off and reboot into
                 recovery, and in a panic (ADR 0019, D3), is PID 1
-  init-probe/   a probe /init that runs the charge stop and logs the power nodes
   debug-init/   the debug /init: the ROM's shell on a USB serial gadget (ADR 0009)
   dsp-recorder/ run under the ROM, not in the image: records the audio HAL's ioctls on
                 /dev/hifi_misc by ptrace (ADR 0015)
 ```
-
-The other adapters arrive with the roadmap phases that need them.
 
 `framebuffer` maps `fb0` once and holds it open for the life of the process: the vendor
 driver frees the buffer on the last close, and an `mmap` after that can panic the kernel.
@@ -193,8 +190,8 @@ suspends mid-boot. A failure is logged and leaves the alarm working at the highe
 ## Host tooling
 
 ```
-scripts/        the repository's guards, the boot image round trip, the serial shell,
-                the audio files' recording and push, and the log ring's decoder
+scripts/        the repository's guards, the flash preflight, the serial shell, the audio
+                files' recording and push, the screens' render, and the log ring's decoder
 tests/          their tests
 ```
 
@@ -206,10 +203,6 @@ to 16-bit 48 kHz stereo WAV with `ffmpeg` and pushes it beside the ROM's alarms;
 replaces no file and refuses any other header. → ADR 0014, D3; ADR 0015;
 `docs/manual-steps/audio.md`.
 
-`scripts/boot_image.py` unpacks a header-v0 image into its sections and a `header.json`, and
-repacks it; it refuses an image it could not reproduce byte for byte, and reproduces the
-stock image in `kernel`.
-
 ## Debugging without a console
 
 There is no serial port. The first image built is a debug `/init` that serves the ROM's
@@ -217,8 +210,7 @@ There is no serial port. The first image built is a debug `/init` that serves th
 Mac, starts the shell again when it ends, and reboots into TWRP when it ends with
 `/mnt/recovery` present; `scripts/serial_shell.py` runs one command
 on it and pushes a file to `/mnt`. Every `/init` logs to `/dev/kmsg`, which
-pstore keeps across a reboot; `dfx` keeps a panic in `/init`. → ADR 0009; `docs/ROADMAP.md`,
-P2.
+pstore keeps across a reboot; `dfx` keeps a panic in `/init`. → ADR 0009.
 
 `alarmd` also copies the kernel's log into the log ring on `reserved9` before every
 suspend and power-off, with pstore at the next boot and a panic hook, so a cold boot or a

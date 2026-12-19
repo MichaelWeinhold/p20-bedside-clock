@@ -155,15 +155,7 @@ adb reboot
 # e8e2768ea78c453caf783281cfe835b95fc4f72f73928775d4f30609761978ef
 ```
 
-**The power probe**, `crates/init-probe`, swapped in as above. It stops a charge at 80 %
-through the battery adapter, writes `enable_charger` 1 in place of a plug-in, stops it
-again, writes 1 back, logs the battery and charger nodes after each step, and reboots
-into TWRP after about 20 s. → ADR 0008, D3.
-
-```bash
-cargo build --release --locked -p init-probe --target aarch64-unknown-linux-musl
-adb shell 'grep -a -E "p20-(alarm-os|bedside-clock): (power|charge)" /sys/fs/pstore/console-ramoops-0'
-```
+**The charger's nodes**, read by hand from the debug shell or TWRP. → ADR 0008, D3.
 
 ⚠️ `status` can lag a write to `enable_charger` by more than 5 s; read `enable_charger`
 and `current_now` beside it.

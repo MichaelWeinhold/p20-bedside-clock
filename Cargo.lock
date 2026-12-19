@@ -76,15 +76,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "init-probe"
-version = "0.1.0"
-dependencies = [
- "alarm-core",
- "battery",
- "pid1",
-]
-
-[[package]]
 name = "input"
 version = "0.1.0"
 dependencies = [

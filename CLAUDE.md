@@ -17,8 +17,8 @@ vendor Linux kernel the phone already boots, running one program of ours as `/in
 - **Reuse the vendor kernel; never write a driver from scratch** while the kernel has one.
   → ADR 0002.
 
-**Read `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/ROADMAP.md` and
-`docs/MANUAL_STEPS.md` with the files it indexes before changing what they describe.**
+**Read `docs/ARCHITECTURE.md`, `docs/SECURITY.md` and `docs/MANUAL_STEPS.md` with the
+files it indexes before changing what they describe.**
 
 ## Architecture rules
 
