@@ -198,7 +198,7 @@ its switch arms it; the `check` saves, arming a new alarm and leaving a saved on
 and a second tap on the `delete` removes it. A ring turns it amber, pulses the vibrator and loops
 `ringtone.wav` on the speaker until Power dismisses it. Try it
 from the debug shell, pushed to `/mnt`, then swap it in as above, `init` alone over the
-debug `/init`. → `docs/device-history/phone.md`, issues 10, 13, 79, 80 and 92.
+debug `/init`. → Issues 10, 13, 79, 80 and 92.
 
 ```bash
 cargo build --release --locked -p alarmd --target aarch64-unknown-linux-musl
@@ -216,7 +216,7 @@ Power for TWRP. That reset empties pstore, and `dfx` keeps no log of a run witho
 
 **A suspend, off the cable**, from the debug shell on a fresh boot. The serial shell and
 the suspend need the cable in and out, so a script in `/mnt` waits for the cable to come
-out, then suspends. → `docs/device-history/phone.md`, issue 12.
+out, then suspends. → Issue 12.
 
 ```sh
 mkdir -p /mnt/dbg && mount -t debugfs none /mnt/dbg
@@ -242,9 +242,9 @@ before its target; the boot then reads `normal_reset_type=BR_POWEROFF_ALARM` in
 
 ⚠️ With the cable in, a power-off boots our `/init` again within about 75 s, with
 `androidboot.mode=charger`; so does a plug-in to a phone that is off. Pull the cable
-before the power-off to keep it off. → `docs/device-history/phone.md`, issue 53.
+before the power-off to keep it off. → Issue 53.
 
 **The boot-fail monitor.** One `/init` that panicked the kernel was enough for the next
 boot to start eRecovery. → ADR 0005, D5.
 
-The readings: [docs/device-history/phone.md](../device-history/phone.md).
+Each partition's role: [partitions.md](partitions.md).

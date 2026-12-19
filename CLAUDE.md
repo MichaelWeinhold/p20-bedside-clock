@@ -28,10 +28,10 @@ The numbers are stable: cite them, and keep them consecutive when one is added.
    every other device as a trait from `alarm_core::hardware`, and its tests drive fakes.
 2. **Put every device behind one trait and one adapter.** An adapter is the only code
    that opens a `/dev`, `/sys` or `/proc` path, and the only place `unsafe` may appear.
-3. **Never return a plausible default when a device is absent or fails** — return
-   `HardwareError`. A clock that cannot be read arms no alarm.
-4. **Never panic on the device.** No `unwrap`, `expect` or `panic!` outside tests; clippy
-   warns on each, and CI denies warnings.
+3. **Return `HardwareError` when a device is absent or fails**, never a plausible
+   default. A clock that cannot be read arms no alarm.
+4. **Handle every error on the device**, never by panicking. No `unwrap`, `expect` or
+   `panic!` outside tests; clippy warns on each, and CI denies warnings.
 5. **Compute time in UTC seconds and convert to local time once**, through `UtcOffset`.
    The RTC holds UTC.
 6. **Make a new device additive.** Adding the vibrator must not change the display's
@@ -43,14 +43,16 @@ The numbers are stable: cite them, and keep them consecutive when one is added.
 `format`, `dd` from the ROM or TWRP. A soft brick is acceptable; a hard brick never is.
 → ADR 0005, D4.
 
-**Never write, erase or format a partition that can hard-brick the phone**, by `fastboot`
-or by `dd`: the eMMC boot areas (`mmcblk0boot0`, `mmcblk0boot1`), `xloader`, the
-partition table (`ptable`), `vrl`, `vrl_backup`, `fastboot`, `nvme` or `oeminfo`.
+**Leave every partition that can hard-brick the phone untouched**, never written, erased
+or formatted by `fastboot` or by `dd`: the eMMC boot areas (`mmcblk0boot0`,
+`mmcblk0boot1`), `xloader`, the partition table (`ptable`), `vrl`, `vrl_backup`,
+`fastboot`, `nvme` or `oeminfo`.
 
-**Never relock the bootloader** — no `flashing lock`, `oem lock` or anything that relocks.
+**Keep the bootloader unlocked** — no `flashing lock`, `oem lock` or anything that
+relocks.
 
-**Read a partition whose role is not recorded in `docs/device-history/phone.md` before
-writing it**, and record the role there.
+**Read a partition whose role is not in `docs/manual-steps/partitions.md` before writing
+it**, and add the role there.
 
 **Back up a partition off the repository before its first write**, under
 `~/Local/p20-backups/`, and never delete a backup there. → `docs/SECURITY.md`, *Bricking*.
@@ -60,8 +62,8 @@ ramdisk from `kernel`, and there is no `boot`. → ADR 0006.
 
 **Write an image only after its sha256 and size are checked.** → ADR 0005, D1.
 
-**Never commit an image, kernel, firmware, device tree or anything read off the phone.**
-`.gitignore` lists them, and `checks / secrets` fails the build if one is tracked.
+**Keep every image, kernel, firmware, device tree and anything read off the phone out of
+git.** `.gitignore` lists them, and `checks / secrets` fails the build if one is tracked.
 
 ## Tooling
 
@@ -104,7 +106,7 @@ uv run cargo test --locked
   the reading is recorded.
 - **A `bug` reproduces on the host first**: `cargo test -p <crate> <name>` against a fake
   or a recorded fixture. Only when nothing is left to test there does the check go in
-  `docs/manual-steps/`, with the reading in `docs/device-history/`.
+  `docs/manual-steps/`, with the reading in the issue.
 
 ## Code style
 
@@ -115,6 +117,6 @@ uv run cargo test --locked
 ## Testing
 
 **Test every rule in `alarm-core` on the host**, with fakes for the hardware traits.
-**Never let a test touch the phone.** A test that needs device output uses a recorded
+**Keep every test off the phone.** A test that needs device output uses a recorded
 fixture under `tests/fixtures/` or the crate's own `testdata/`. →
 `.claude/rules/testing-the-device.md`.

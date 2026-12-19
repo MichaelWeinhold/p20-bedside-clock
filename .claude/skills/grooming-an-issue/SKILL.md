@@ -83,7 +83,7 @@ These rules hold for an issue and a pull request body alike:
 
 For an issue:
 
-- **Never leave out *Done when* or *Original request*.** *Done when* is a task list.
+- **Keep *Done when* and *Original request* in every issue.** *Done when* is a task list.
 - The operator's words go into *Original request* verbatim, typos and all, inside its
   `<details>`; add every later word of theirs there too, dated.
 - The scope as investigation found it goes into *Scope* and *Context*.

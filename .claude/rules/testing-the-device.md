@@ -13,7 +13,7 @@ adds to them.
   vibrator, never through an adapter.
 - **Build a Rust test's state in the test**; never read a file under the repository
   outside a fixture.
-- **Never let a test touch the phone, `adb` or `fastboot`.** A test that needs device
+- **Keep every test off the phone, `adb` and `fastboot`.** A test that needs device
   output replays a recorded fixture.
 - **Return `Result` from a Rust test that uses `?`** rather than calling `unwrap`.
 - Rust unit tests live in a `#[cfg(test)] mod tests` beside the code they test.

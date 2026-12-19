@@ -5,9 +5,9 @@ description: How to write an ADR in docs/adr/ from the template and open it Prop
 
 # Writing and changing an ADR
 
-**The operator decides every ADR.** An agent writes one `Proposed` and changes one only on
-the operator's word; it never sets `Accepted` or `Rejected`. → `AGENTS.md`, *Read before
-changing anything*.
+**The operator decides every ADR, in words.** An agent writes one `Proposed`, changes one
+only on the operator's word, and sets the status that word names, and no other.
+→ kit ADR 0003, D10.
 
 ## Writing a new ADR
 
@@ -48,9 +48,15 @@ rule goes*.
 Commit and open the pull request by `feature-lifecycle`, with the ADR at
 `Status: Proposed`. A research ADR's pull request answers its issue and never closes it.
 
-**The operator decides on the pull request**, by a commit that sets `Status` to
-`Accepted` or `Rejected` and `Date` to that day. Merge an ADR's pull request only after
-that commit, or after the operator says to merge it `Proposed`.
+**The operator decides on the pull request or in the session, in words**: `Accepted`,
+`Rejected` or `Parked`. On that word, and only then:
+
+1. Set `Status` to the word's status and `Date` to that day, in one commit by
+   `feature-lifecycle`.
+2. Quote the operator's word, verbatim and dated, in the pull request's description.
+
+**Merge an ADR's pull request only after that commit.** Merge a rejected or parked ADR's
+pull request too, so its reasoning reaches `main`.
 
 ## Changing an ADR
 
@@ -75,4 +81,4 @@ the code contradicts — to the operator, and leave the file as it is.
 
 7. **Update each citation of a deleted part in the same pull request**: point it at the
    replacement, or delete the rule it backs once nothing decides it any more.
-8. **Propose it** as above; the operator accepts it again by a commit.
+8. **Propose it** as above; the operator accepts it again in words.

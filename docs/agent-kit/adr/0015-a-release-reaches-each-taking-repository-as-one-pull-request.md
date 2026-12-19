@@ -4,10 +4,10 @@
 - **Date:** 2026-12-14
 - **Issue:** #1
 
-In the context of a release that is a tag cut by hand (ADR 0008) and repositories that
-take the kit as a pinned copy (ADR 0002), facing a public repository that may name none of
-them, we decided for a skill the operator starts after a tag, which finds each taking
-repository by its lock and opens one issue and one pull request there by that
+In the context of a release that is a tag on `production` (ADR 0008, D2) and repositories
+that take the kit as a pinned copy (ADR 0002), facing a public repository that may name
+none of them, we decided for a skill the operator starts after a tag, which finds each
+taking repository by its lock and opens one issue and one pull request there by that
 repository's own workflow, and against a list of taking repositories here, an action with
 a token for all of them and Dependabot, to achieve every release offered to every
 repository as a reviewed change, accepting a rollout that reaches only the checkouts on
@@ -17,7 +17,8 @@ the operator's machine.
 
 - **This repository is public, and names no repository that takes the kit** (`AGENTS.md`,
   architecture rule 1).
-- **A release is a tag on `main`, cut by hand** (ADR 0008, D1).
+- **A release is a tag on `production`, cut by the pipeline after each promotion** (ADR
+  0008, D2; ADR 0019, D1).
 - **The operator keeps the repositories as checkouts side by side in one folder** (issue
   1, *Original request*).
 - **Every change starts as a groomed issue and lands as a green pull request**, in a
@@ -25,7 +26,7 @@ the operator's machine.
 
 ## Decision
 
-### D1 — The operator starts the rollout, by a skill, after cutting a tag
+### D1 — The operator starts the rollout, by a skill, after a release
 
 Nothing starts it on its own. A version then reaches a repository only once the operator
 has chosen it.

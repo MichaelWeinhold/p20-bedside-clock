@@ -4,8 +4,7 @@
 off; a suspend under it reads `modem:0`, on the cable and off it. The boot writes the
 `modemnvm_*` partitions through the kernel; all eight modem partitions are backed up under
 `~/Local/p20-backups/*-2026-11-19.img`, and their roles are in
-[docs/device-history/phone.md](../device-history/phone.md), *the deep-sleep votes*.
-→ ADR 0012, D3.
+[partitions.md](partitions.md). → ADR 0012, D3.
 
 **Reproduce**, from the debug shell in a fresh boot, before the suspend in
 [phone.md](phone.md):
@@ -52,4 +51,4 @@ grep -E 'SR:wakelock|iavg_ua' /mnt/dmesg-1      # after the suspend: modem:0
 **Undo.** A reboot; nothing of it outlives the boot but what the modem wrote to its own
 partitions.
 
-The readings: [docs/device-history/phone.md](../device-history/phone.md), issues 70 and 71.
+The readings: issues 70 and 71.

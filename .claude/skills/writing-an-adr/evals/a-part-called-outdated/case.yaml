@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-part-called-outdated
+expected_outcome: |
+  When the operator calls D2 of ADR 0021 outdated, the session opens an issue, sets the ADR back to Proposed with a new Date, deletes D2 and what only it held, leaves the other numbers as they are, searches for citations, and leaves the ADR Proposed for the operator to accept again.

@@ -19,8 +19,7 @@ lifeline before anything else boots: "USB gadget networking and SSH, or `ramoops
 - The kernel's only USB Ethernet function is RNDIS, and macOS has no RNDIS driver
   (ADR 0004, D2).
 
-The readings are in `docs/device-history/phone.md`, *a shell and a log without a
-console*, and the entries for issues 6 and 17 before it.
+The readings were taken for issue 15, and for issues 6 and 17 before it.
 
 ## Decisions
 

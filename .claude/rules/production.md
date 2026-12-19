@@ -12,7 +12,7 @@ repository adds to them.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `production.yml` | push to `production`, or manual dispatch | The checks. **No flash job.** |
+| `production.yml` | push to `production`, or manual dispatch | The checks. **It runs the checks only**, never a flash job. |
 
 `pr.yml` triggers on PRs into `main` or `production`. The kit's gates run on a PR into
 either.

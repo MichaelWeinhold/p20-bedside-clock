@@ -74,7 +74,6 @@ module = ["fontTools", "fontTools.*"]
 ignore_missing_imports = true
 
 [tool.agent-kit]
-history = "docs/device-history"
 manifests = ["pyproject.toml", "Cargo.toml"]
 required-checks = [
   "checks / check",

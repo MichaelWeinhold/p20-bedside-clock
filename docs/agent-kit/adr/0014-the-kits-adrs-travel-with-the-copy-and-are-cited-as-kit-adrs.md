@@ -1,7 +1,7 @@
 # 14. The kit's ADRs travel with the copy, and are cited as kit ADRs
 
 - **Status:** Accepted
-- **Date:** 2026-12-14
+- **Date:** 2026-12-16
 - **Issue:** #1
 
 In the context of shared files that cite the reason for each rule as `→ ADR n, Dm`,
@@ -35,10 +35,11 @@ ADR that cites another finds it there too.
 A repository's own ADRs keep the bare `ADR <n>`. The same shipped bytes then read
 correctly in this repository and in every taking one, and no number is borrowed.
 
-### D3 — The kit's ADR is the one record of a shared decision
+### D4 — A taking repository deletes the part of its own ADR that a kit ADR decides
 
-A taking repository marks its own ADR on the same decision `Superseded by kit ADR <n>`.
-Two records of one decision drift as two copies of one rule do.
+It deletes the `### Dm` section and everything only that part held, and a whole ADR once
+nothing of it is left, then points each citation at the kit ADR. A part kept with a
+`Superseded` mark is a second record that drifts, and an agent can read and follow it.
 
 ## Rejected alternatives
 
@@ -48,6 +49,7 @@ Two records of one decision drift as two copies of one rule do.
 | Only the ADRs a shared file cites | the manifest tracks citations by hand, and an ADR's own citations break | the kit's log grows large enough to burden a taking repository |
 | Bare `ADR <n>` in shared files | it collides with each repository's own numbering, as issue 1 found | never |
 | Kit ADRs renumbered into each repository's sequence | `sync` rewrites every citation, and a shipped file no longer matches its hash | never |
+| The taking repository's part kept, marked `Superseded by kit ADR <n>` | an outdated record stays in the repository, where an agent reads it as a decision | a taking repository must keep its own record of a decision, for an audit |
 
 ## Consequences
 
@@ -62,7 +64,7 @@ Two records of one decision drift as two copies of one rule do.
 
 - D1: `agent-kit.toml`, and `scripts/agent_kit.py check`.
 - D2: `scripts/check_instructions.py`, which fails on a bare `ADR <n>` in a shipped file.
-- D3: `writing-an-adr`, which names the `Superseded by kit ADR <n>` form.
+- D4: no ADR in a taking repository's `docs/adr/` holds a part a kit ADR decides.
 
 ## Follow-ups
 
@@ -70,8 +72,8 @@ Filed as sub-issues of issue 1 once this ADR is accepted:
 
 1. Shipped files cite `kit ADR <n>, D<m>`, and `check_instructions.py` holds it (D2).
 2. `agent-kit.toml` lists `docs/adr/`, landing as `docs/agent-kit/adr/` (D1).
-3. The base's process ADRs still missing here are ported, product-free, and the base marks
-   its own superseded (D3).
+3. The base's process ADRs still missing here are ported, product-free, and the base
+   deletes the parts they decide (D4).
 
 ## Sources
 

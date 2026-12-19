@@ -14,8 +14,8 @@ no Android userspace, can play a sound through the speaker when an alarm rings, 
 what cost. ADR 0014 keeps sounds as files on `system`, read-only, and leaves their format
 to this issue.
 
-The readings, from TWRP, the debug `/init` and the ROM on 2026-11-21, are in
-`docs/device-history/phone.md`, *the speaker from TWRP, our debug `/init` and the ROM*:
+The readings, from TWRP, the debug `/init` and the ROM on 2026-11-21, were taken for
+issue 14:
 
 - **The speaker is the codec's own class-D.** `smartpakit`, TAS2560 and TFA9895 are
   disabled in the device tree.

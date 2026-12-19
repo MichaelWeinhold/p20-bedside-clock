@@ -10,8 +10,8 @@ ADR 0004 boots the kernel already on the phone, from the partition named `kernel
 (`mmcblk0p31`, 25165824 bytes); the phone has no `boot`. Before an image of ours reaches
 it, four things had to be read off the phone: whether an image can be tried without being
 written, how it is written, how the stock image comes back, and what Huawei's boot-fail
-monitor does with a boot that is not Android's. The readings, all of 2026-11-11, are in
-`docs/device-history/phone.md`, under *fastboot and the way back*.
+monitor does with a boot that is not Android's. The readings, all of 2026-11-11, were
+taken for issue 7.
 
 The bootloader is `Chipset-chicago9.1.0.6(1GA4)_FASTBOOT`, both lock states `UNLOCKED`.
 `recovery_ramdisk` holds TWRP 3.7.0_9-0. The stock image of `kernel` is backed up at
@@ -91,7 +91,7 @@ are never written, erased or formatted, by `fastboot` or by `dd`:
 Neither is the bootloader ever relocked — `flashing lock`, `oem lock` or anything else
 that relocks — since a locked bootloader with a modified image may refuse to boot and to
 unlock again. A partition whose place in the boot chain is not yet known is read and its
-role recorded in `docs/device-history/phone.md` before it is written. Every partition is
+role recorded in `docs/manual-steps/partitions.md` before it is written. Every partition is
 backed up off the repository before its first write, and `~/Local/p20-backups/` is never
 deleted. An image is still written only after D1's sha256 and size check.
 
@@ -108,8 +108,8 @@ So an image of ours is counted as booted after ten minutes up, if its `/init` ne
 creates `/eng`, and a try that panics or is cut short before that may be counted as
 failed. How many failures the bootloader takes before it starts eRecovery is not in the
 kernel source; on 2026-11-12 it was read off the phone: **one** `/init` that panicked the
-kernel was enough, and the next boot started eRecovery (`docs/device-history/phone.md`,
-*our `/init` on `system`*). Whether eRecovery touches `kernel` is still unread, since
+kernel was enough, and the next boot started eRecovery (issue 17). Whether
+eRecovery touches `kernel` is still unread, since
 nothing was chosen there: from eRecovery, accept nothing, and reach TWRP or fastboot with
 the keys. If it gets in the way, the remedy is ADR 0004, D4's rebuild.
 

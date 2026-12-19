@@ -1,7 +1,7 @@
 # 12. A script shells out to git, gh and uv
 
-- **Status:** Proposed
-- **Date:** 2026-12-08
+- **Status:** Accepted
+- **Date:** 2026-12-17
 
 In the context of scripts and hooks every repository that takes the kit runs, facing a
 pre-push hook that has to run the local checks, which are `uv` commands, we decided for

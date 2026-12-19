@@ -18,7 +18,7 @@ KIT_CHECKS: Final = (
     "kit / dependencies",
     "kit / bug-test",
 )
-KEYS: Final = ("history", "manifests", "required-checks")
+KEYS: Final = ("manifests", "required-checks")
 
 
 class SettingsError(Exception):
@@ -27,7 +27,6 @@ class SettingsError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    history: str | None = None
     manifests: tuple[str, ...] = (PYTHON,)
     required_checks: tuple[str, ...] = KIT_CHECKS
 
@@ -59,15 +58,6 @@ def table(root: Path) -> dict[str, object]:
     if not isinstance(found, dict):
         raise SettingsError(f"{TABLE} in {PROJECT} must be a table")
     return {str(key): value for key, value in found.items()}
-
-
-def history_from(found: dict[str, object]) -> str | None:
-    history = found.get("history")
-    if history is None:
-        return None
-    if not isinstance(history, str) or not history:
-        raise SettingsError(f"{TABLE} history in {PROJECT} must be a non-empty path")
-    return history
 
 
 def manifests_from(found: dict[str, object]) -> tuple[str, ...]:
@@ -104,7 +94,6 @@ def settings(root: Path) -> Settings:
             f"{TABLE} in {PROJECT} has {', '.join(unknown)}, and takes only {', '.join(KEYS)}"
         )
     return Settings(
-        history=history_from(found),
         manifests=manifests_from(found),
         required_checks=required_checks_from(found),
     )

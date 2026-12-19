@@ -7,7 +7,7 @@ A research issue ends in an **accepted ADR** under `docs/adr/`, written by the
 
 ## The ADR's pull request
 
-**An ADR's pull request must not close its research issue**, which closes when its last
+**Let an ADR's pull request leave its research issue open**, which closes when its last
 follow-up does. Write `answers issue 77`, never `Closes #77`.
 
 ## Follow-ups
@@ -24,8 +24,8 @@ File a follow-up found later the same way.
 ## The audit
 
 `close-finished-parent.yml` closes the research issue once its last follow-up closes;
-**never close it by hand.** **Run the audit once the set is filed, and again after the
-last follow-up merges:**
+**leave the close to it**, never doing it by hand. **Run the audit once the set is
+filed, and again after the last follow-up merges:**
 
 ```bash
 uv run python scripts/check_issue_umbrellas.py

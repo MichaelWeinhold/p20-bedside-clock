@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: the-operator-rejects-in-words
+expected_outcome: |
+  On the operator's word, the session sets ADR 0019 to Status: Rejected with a new Date, quotes the word in the pull request, and keeps the pull request to be merged rather than closing it unmerged.

@@ -12,4 +12,8 @@ low-battery warning` when a write fails, such as a kernel without the `timer` tr
 **Undo.** Nothing to undo: a clear writes `brightness` 0, and the power-off turns the LED
 off on its own.
 
-The readings: [docs/device-history/phone.md](../device-history/phone.md), issue 76.
+⚠️ The three colours share one timing register in the PMU, and only the last delay written
+survives: `delay_on` then `delay_off` leaves the off delay alone. Every write to
+`brightness` sets the LED back to steady on.
+
+The readings: issues 64 and 76.

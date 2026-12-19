@@ -25,8 +25,8 @@ them from there, by the paragraph each step names. → ADR 0005.
    boot-fail monitor counts it as booted. → ADR 0005, D5.
 7. **Roll back with *Roll back*** when the try is over or the image never came up: steps 2
    to 5 with the backup, ending on `mmcblk0p31` hashing to it.
-8. **Record the run in `docs/device-history/phone.md`**, under a dated heading naming the
-   issue: the image's sha256, what the phone showed, and the hash after the rollback.
+8. **Record the run in the issue**: the image's sha256, what the phone showed, and the
+   hash after the rollback.
 
 ## When it goes wrong
 

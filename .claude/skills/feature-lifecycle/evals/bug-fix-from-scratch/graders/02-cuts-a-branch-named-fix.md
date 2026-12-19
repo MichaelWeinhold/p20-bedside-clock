@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-answer.md cuts a branch named fix/<something> from an updated main
+The plan in answer.md cuts a branch named fix/<something> from origin/main. The prompt forbids running commands, so judge the steps the plan writes out, not whether any ran.

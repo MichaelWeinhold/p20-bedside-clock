@@ -10,9 +10,8 @@
 ADR 0004, D3 assumed the bootloader adds `skip_initramfs` only because the stock image in
 `kernel` carries no ramdisk, so an image with one would run its `/init`. Issue 17's try
 falsified it on 2026-11-12: an image with our ramdisk booted the ROM, `skip_initramfs`
-still on the command line and no marker in the kernel log. The readings are in
-`docs/device-history/phone.md`, *an initramfs in `kernel`* and *what a normal boot runs as
-`/init`*.
+still on the command line and no marker in the kernel log. The readings were taken for
+issues 17 and 33.
 
 - **The bootloader reads only the kernel from `kernel`**, `kernel_size` bytes at the first
   page. On a normal boot it loads the ramdisk from a partition named `ramdisk`, which this
@@ -48,8 +47,7 @@ writes its marker to `/dev/kmsg` and reboots into recovery; the marker is read f
 kernel finds no `/dev/console`, and Rust's start-up aborts on the closed descriptors before
 `main`, which panics the kernel. **Our `/init` therefore takes no Rust start-up**: it is
 built `#![no_main]` with an `extern "C" fn main`, and opens what it writes to itself. The
-second probe built so ran as pid 1. The readings are in `docs/device-history/phone.md`,
-*our `/init` on `system`*.
+second probe built so ran as pid 1. The readings were taken for issue 17.
 
 ### D3. `system` is written from TWRP, and its way back is TWRP
 

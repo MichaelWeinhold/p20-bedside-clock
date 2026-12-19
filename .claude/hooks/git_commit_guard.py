@@ -31,6 +31,9 @@ CONFORMING = re.compile(rf"(?:{'|'.join(TYPES)})/[A-Za-z0-9][A-Za-z0-9._-]*")
 GIT = frozenset({"git", "git.exe"})
 SWITCHES = frozenset({"checkout", "switch"})
 NEW_BRANCH = frozenset({"-b", "-B", "-c", "-C"})
+CD = "cd"
+CD_OPTIONS = frozenset({"-L", "-P", "-e", "-@", "--"})
+EXPANDED = re.compile(r"[$`*?\[{]")
 
 INTENT_DIRECTORY = "branch-intent"
 INTENT_MAX_AGE = 14 * 24 * 60 * 60
@@ -61,8 +64,11 @@ RENAME = (
 
 
 def segments(command: str) -> list[list[str]]:
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
-        words = shlex.split(command, comments=False, posix=True)
+        words = list(lexer)
     except ValueError:
         return []
     found: list[list[str]] = []
@@ -77,35 +83,60 @@ def segments(command: str) -> list[list[str]]:
     return [segment for segment in found if segment]
 
 
-def subcommand(segment: list[str]) -> tuple[str, list[str]] | None:
+def resolved(word: str, base: Path | None) -> Path | None:
+    if word == "-" or EXPANDED.search(word) is not None:
+        return None
+    target = Path(word).expanduser()
+    if not target.is_absolute():
+        if base is None:
+            return None
+        target = base / target
+    return target if target.is_dir() else None
+
+
+def changed(arguments: list[str], base: Path | None) -> Path | None:
+    index = 0
+    while index < len(arguments) and arguments[index] in CD_OPTIONS:
+        index += 1
+    rest = arguments[index:]
+    if not rest:
+        return Path.home()
+    if len(rest) > 1:
+        return None
+    return resolved(rest[0], base)
+
+
+def located(command: str, cwd: str) -> list[tuple[list[str], Path | None]]:
+    directory: Path | None = Path(cwd)
+    found: list[tuple[list[str], Path | None]] = []
+    for segment in segments(command):
+        if segment[0] == CD:
+            directory = changed(segment[1:], directory)
+            continue
+        found.append((segment, directory))
+    return found
+
+
+def subcommand(segment: list[str], base: Path | None) -> tuple[str, list[str], Path | None] | None:
     if not segment or Path(segment[0]).name not in GIT:
         return None
+    directory = base
     index = 1
     while index < len(segment):
         word = segment[index]
         if word in VALUED_GLOBALS:
+            if word == "-C" and index + 1 < len(segment):
+                directory = resolved(segment[index + 1], directory)
             index += 2
             continue
         if word.startswith("-"):
             index += 1
             continue
-        return word, segment[index + 1 :]
+        return word, segment[index + 1 :], directory
     return None
 
 
-def commit_arguments(segment: list[str]) -> list[str] | None:
-    found = subcommand(segment)
-    if found is None:
-        return None
-    name, arguments = found
-    return arguments if name == "commit" else None
-
-
-def switch_target(segment: list[str], cwd: str) -> str | None:
-    found = subcommand(segment)
-    if found is None:
-        return None
-    name, arguments = found
+def switch_target(name: str, arguments: list[str], cwd: str) -> str | None:
     if name not in SWITCHES or "--" in arguments:
         return None
     index = 0
@@ -220,12 +251,15 @@ def read_intent(path: Path) -> str | None:
 
 
 def record_intent(command: str, cwd: str, session: str | None) -> None:
-    path = intent_file(cwd, session)
-    if path is None:
-        return
-    for segment in segments(command):
-        branch = switch_target(segment, cwd)
-        if branch is not None:
+    for segment, base in located(command, cwd):
+        found = subcommand(segment, base)
+        if found is None:
+            continue
+        name, arguments, directory = found
+        here = str(directory) if directory is not None else cwd
+        branch = switch_target(name, arguments, here)
+        path = intent_file(here, session)
+        if branch is not None and path is not None:
             write_intent(path, branch)
 
 
@@ -255,11 +289,13 @@ def intent_problem(cwd: str, session: str | None, branch: str | None) -> str | N
 
 
 def violation(command: str, cwd: str, session: str | None) -> str | None:
-    for segment in segments(command):
-        arguments = commit_arguments(segment)
-        if arguments is None:
+    for segment, base in located(command, cwd):
+        found = subcommand(segment, base)
+        if found is None or found[0] != "commit":
             continue
-        branch = current_branch(cwd)
+        _, arguments, directory = found
+        here = str(directory) if directory is not None else cwd
+        branch = current_branch(here)
         if branch in PROTECTED:
             return (
                 f"Refusing to commit on {branch}. Every change goes on a feature branch "
@@ -268,7 +304,7 @@ def violation(command: str, cwd: str, session: str | None) -> str | None:
         unnamed = naming_problem(branch)
         if unnamed is not None:
             return unnamed
-        stray = intent_problem(cwd, session, branch)
+        stray = intent_problem(here, session, branch)
         if stray is not None:
             return stray
         written = messages(arguments)

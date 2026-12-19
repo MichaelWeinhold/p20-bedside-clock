@@ -5,7 +5,7 @@ paths:
 
 # Writing tests here
 
-- **Never let a test reach GitHub.** Replace `gh` with a fake that returns recorded JSON;
+- **Keep every test off GitHub.** Replace `gh` with a fake that returns recorded JSON;
   a test that needs git builds a repository under `tmp_path`.
 - **Each test gets fresh state** — `tmp_path`, never a file under the repository.
 - **Drive a script through its `main(argv)` or a pure function**, and assert on the exit
@@ -23,4 +23,4 @@ paths:
 ## Running the suite
 
 Replay a red with the `--randomly-seed=<n>` it printed, never a retry. Debug one test with
-`-p no:randomly`; never pin an order.
+`-p no:randomly`; never pin an order. → kit ADR 0017.

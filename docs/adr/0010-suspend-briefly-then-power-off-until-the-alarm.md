@@ -12,8 +12,8 @@ The whole project depends on the alarm waking the phone. ADR 0008, D1 suspends t
 whenever it is not in use, and assumes the suspend draw is well under the 38 mA of the
 sleeping ROM. Its rejected alternative, powering off between uses, reopens if a suspend
 empties a charge in under a week and the RTC can switch the phone on. Issue 12 asks the
-five questions below. The readings are in `docs/device-history/phone.md`, *suspend, wake
-and power-on from the RTC*, all taken under the debug `/init` with the cable out.
+five questions below. Its readings were all taken under the debug `/init` with the
+cable out.
 
 | Question | Answer |
 |---|---|

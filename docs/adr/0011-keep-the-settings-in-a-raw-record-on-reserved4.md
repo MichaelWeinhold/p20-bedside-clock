@@ -14,9 +14,8 @@ powers the phone off two minutes after every use. The settings must therefore su
 power-off many times a day, a reboot, and an empty battery. Until they do, ADR 0010, D4
 keeps the phone suspended.
 
-Our `/init` is a file on `system`, which the kernel mounts read-only (ADR 0006, D4). The
-readings, from TWRP on 2026-11-13, are in `docs/device-history/phone.md`, *where the
-settings can live*:
+Our `/init` is a file on `system`, which the kernel mounts read-only (ADR 0006, D4). Issue
+30's readings, from TWRP on 2026-11-13:
 
 - **Eight partitions hold nothing but zeros**: `reserved2` (46 MiB), `reserved3`,
   `reserved4`, `reserved5`, `reserved9`, `hisitest1`, `hisitest2` and `persist`, after

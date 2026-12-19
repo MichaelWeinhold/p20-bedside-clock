@@ -78,14 +78,15 @@ Run the `## Tooling` block in `CLAUDE.md`, not a copy:
 uv run python scripts/run_checks.py .
 ```
 
-**Never let CI be the first place the checks run.** `.claude/hooks/pre_push_checks.py`
+**Run the checks locally before CI runs them.** `.claude/hooks/pre_push_checks.py`
 runs the same command before every `git push` and refuses the push when it fails: fix the
 check, never the hook.
 
 **On an issue labelled `bug`, a failing test comes before the fix**, by
 `references/bug-reproduction.md`. The required `bug-test` check fails a PR that closes a
-`bug` issue and changes no file under `tests/`, unless its body has a line
-`No reproduction: <why>`.
+`bug` issue and changes no test file, unless its body has a line
+`No reproduction: <why>`. What counts as a test file is the `pr-bug-test.yml` row in
+`.claude/rules/pipeline.md`.
 
 ## 4. It is committed
 

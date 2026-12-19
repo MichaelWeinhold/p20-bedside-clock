@@ -95,10 +95,10 @@ needs no section. `pr-dependencies.yml` enforces the section.
 ### D8. Hand-made state is written down as state, and its history apart
 
 `docs/manual-steps/<subsystem>.md` holds what was done by hand and how to reproduce it —
-the commands, one check each, the undo. What a run printed, and when, goes to
-`docs/device-history/<subsystem>.md`. Nothing needed to rebuild the setup may exist only in
-the history. The index is `docs/MANUAL_STEPS.md`, with a ceiling of 100 lines and 250 per
-file.
+the commands, one check each, the undo, as they are done now; git holds how they got
+there. What a run printed goes in the issue or the pull request, only where it changes the
+work (kit ADR 0010, D4). The index is `docs/MANUAL_STEPS.md`, with a ceiling of 100 lines
+and 250 per file.
 
 ### D9. The client's settings are checked, not trusted
 

@@ -10,8 +10,8 @@ ADR 0010, D5 found the SoC never reaching deep sleep under our `/init`: after ev
 suspend the LPM3 reported `ap:1, modem:1`, `system sleeped 0 times` and `modem:s-0`, and a
 suspend drew about 53 mA. Its first rejected alternative, suspending whenever the phone is
 not in use, reopens if the suspend draw falls under about 8 mA. Issue 54 asks the four
-questions below, with no step on the phone waiting more than 10 minutes. The readings are
-in `docs/device-history/phone.md`, *the deep-sleep votes*; the source is
+questions below, with no step on the phone waiting more than 10 minutes. The readings were
+taken for issue 54; the source is
 `Abdelhay-Ali/android_kernel_huawei_hi6250_KernelSU`.
 
 | Question | Answer |
