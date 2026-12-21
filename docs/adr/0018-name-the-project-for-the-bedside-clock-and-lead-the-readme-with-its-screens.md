@@ -1,6 +1,6 @@
 # 18. Name the project for the bedside clock, and lead the README with its screens
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #141
 

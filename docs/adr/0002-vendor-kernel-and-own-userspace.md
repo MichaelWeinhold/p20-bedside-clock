@@ -1,6 +1,6 @@
 # 2. Boot the vendor kernel, and replace everything above it with one program
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Recorded with:** the bootstrap, issue 1.
 

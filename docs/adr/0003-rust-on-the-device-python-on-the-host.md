@@ -1,6 +1,6 @@
 # 3. Rust on the device, Python on the host
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Recorded with:** the bootstrap, issue 1.
 

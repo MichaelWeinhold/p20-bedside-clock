@@ -1,6 +1,6 @@
 # 16. Rasterise light type and icons on the phone
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #95
 

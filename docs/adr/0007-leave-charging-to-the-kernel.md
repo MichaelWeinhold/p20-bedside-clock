@@ -1,6 +1,6 @@
 # 7. Leave charging to the kernel, and read the battery through one adapter
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #27
 

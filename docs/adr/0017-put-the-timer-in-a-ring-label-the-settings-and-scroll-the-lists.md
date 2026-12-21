@@ -1,6 +1,6 @@
 # 17. Put the timer in a ring, label the settings, and scroll the lists
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #143
 

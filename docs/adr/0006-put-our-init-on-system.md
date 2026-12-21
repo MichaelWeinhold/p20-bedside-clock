@@ -1,6 +1,6 @@
 # 6. Put our `/init` on `system`, and leave `kernel` stock
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #33
 

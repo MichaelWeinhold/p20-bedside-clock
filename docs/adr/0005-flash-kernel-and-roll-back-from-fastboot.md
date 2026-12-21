@@ -1,6 +1,6 @@
 # 5. Flash `kernel` from fastboot, and roll back the same way
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #7
 

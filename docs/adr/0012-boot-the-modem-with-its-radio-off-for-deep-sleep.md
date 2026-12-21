@@ -1,6 +1,6 @@
 # 12. Boot the modem with its radio off, for deep sleep
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #54
 

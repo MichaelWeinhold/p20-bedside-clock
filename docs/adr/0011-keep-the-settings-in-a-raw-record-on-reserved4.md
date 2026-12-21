@@ -1,6 +1,6 @@
 # 11. Keep the settings in a raw record on `reserved4`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #30
 

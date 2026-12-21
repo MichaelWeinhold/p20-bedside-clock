@@ -1,6 +1,6 @@
 # 14. Keep alarm sounds on `system` and the settings on `reserved4`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #82
 

@@ -1,6 +1,6 @@
 # 10. Suspend for two minutes after a use, then power off until the alarm
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #12
 

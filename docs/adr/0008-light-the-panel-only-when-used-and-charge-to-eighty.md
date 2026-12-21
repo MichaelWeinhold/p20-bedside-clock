@@ -1,6 +1,6 @@
 # 8. Light the panel only when used, and stop a charge at 80 %
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #39
 

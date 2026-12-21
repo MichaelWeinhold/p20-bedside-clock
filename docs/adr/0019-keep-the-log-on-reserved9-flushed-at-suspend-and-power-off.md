@@ -1,6 +1,6 @@
 # 19. Keep the log on `reserved9`, flushed at each suspend and power-off
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #171
 

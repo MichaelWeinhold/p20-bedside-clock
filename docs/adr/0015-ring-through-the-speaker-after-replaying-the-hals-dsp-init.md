@@ -1,6 +1,6 @@
 # 15. Ring through the speaker after replaying the HAL's DSP init
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Issue:** #14
 
