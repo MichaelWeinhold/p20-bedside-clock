@@ -88,6 +88,7 @@ uv run cargo test --locked
 | Procedure | Read it |
 |---|---|
 | `.claude/skills/flashing-the-phone/SKILL.md` | before every write to `kernel`, a rollback included |
+| `.claude/skills/writing-system/SKILL.md` | before every write to `system`, a rollback included |
 
 - `production` is the image that is on the phone. Its ruleset requires the same checks as
   `main`, and it takes a **merge commit** only. → `.claude/rules/production.md`.
