@@ -109,7 +109,8 @@ adb reboot
 `kernel`, and the ramdisk from a partition named `ramdisk`, which this phone does not have;
 recovery mode loads one, from `recovery_ramdisk`. → ADR 0006.
 
-**Our `/init` on `system`.** From TWRP; `system` (`mmcblk0p52`) is backed up at
+**Our `/init` on `system`.** Every write, a rollback included, follows the
+`writing-system` skill. From TWRP; `system` (`mmcblk0p52`) is backed up at
 `~/Local/p20-backups/system-mmcblk0p52-stock.img`, 3909091328 bytes, sha256
 `4d61f9e3a12ddcba2fdd425b5661510aa604c254ae5d33353d2ce5c525412047`. → ADR 0006, D2 and D3.
 

@@ -34,7 +34,7 @@ uv run python scripts/speaker_route.py \
 ⚠️ Messages 8–11, two `SET_PARA` and two `SET_SOURCE`, race and may interleave;
 `dsp_init.py` writes both `SET_PARA` first and refuses any other set of four.
 
-Then reboot into TWRP and push:
+Then reboot into TWRP and push, by the `writing-system` skill:
 
 ```sh
 uv run python scripts/system_push.py --to system/etc/alarmd out/dsp-init.bin out/speaker-route.tsv
@@ -62,7 +62,7 @@ before issue 86 chooses `ringtone.wav`. → ADR 0014, D2, D3 and D4; ADR 0015, D
 |---|---|---|
 | `ringtone.wav` | 5760044 | `cb3a132041de70b4b09cf058c99f7b1169ca5aaa17239fefc9b90564c58d8836` |
 
-**Reproduce.** From TWRP, on the Mac:
+**Reproduce.** From TWRP, on the Mac, by the `writing-system` skill:
 
 ```sh
 uv run python scripts/alarm_sound.py sounds/ringtone.mp3   # out/sounds/ringtone.wav, pushed
