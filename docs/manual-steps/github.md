@@ -76,7 +76,7 @@ address.
 
 All six checks are reported by the GitHub Actions app (`integration_id` 15368).
 
-⚠️ Approvals `0` holds only while one person has push access. → ADR 0001, D2.
+⚠️ Approvals `0` holds only while one person has push access. → kit ADR 0001.
 
 **Reproduce.** The bodies are built as JSON with `bypass_actors: []` and the rules above,
 then:

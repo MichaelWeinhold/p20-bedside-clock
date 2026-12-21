@@ -86,7 +86,7 @@ operator's MP3 and the ROM's Vorbis alarms, and the converted file is the one fo
 PCM device 0 accepts. `alarmd` reads the RIFF header and plays the data as it is. A file
 in any other format, at any other rate or with another channel count is `HardwareError`,
 and `alarmd` never resamples or decodes. The phone needs no decoder and no resampler,
-and `alarmd` takes no dependency for audio (ADR 0001, D7).
+and `alarmd` takes no dependency for audio (kit ADR 0009).
 
 **This amends ADR 0014, D2**, which used the ROM's alarm sounds as they are. The ROM's
 Vorbis files stay where they are. Converted copies go beside them as `.wav` and are the

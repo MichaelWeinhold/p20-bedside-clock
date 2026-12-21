@@ -63,7 +63,7 @@ host would have to be committed for every unit the layout derives: the panel's t
 text sizes alone come to 1.04 MB of raw alpha, twice today's binary. The fixtures' sizes
 come on top of that.
 
-The two crates come in by ADR 0001, D7, each with its section in the follow-up's pull
+The two crates come in by kit ADR 0009, each with its section in the follow-up's pull
 request:
 
 | | `ttf-parser` 0.25.1 | `ab_glyph_rasterizer` 0.1.10 |
@@ -145,7 +145,7 @@ and its outline while the cable is in, 23 icons in 4 212 bytes.
 
 ### D4. The subsets are made by a host script, `scripts/subset_fonts.py`
 
-It instances and subsets with `fontTools`, a dev dependency by ADR 0001, D7, from the
+It instances and subsets with `fontTools`, a dev dependency by kit ADR 0009, from the
 upstream files and the glyph lists above. A test asserts that each committed subset maps
 exactly the code points `face` draws. Adding an icon is one line in the script and a
 rerun.

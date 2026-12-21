@@ -38,7 +38,7 @@ What bounds the answer:
   yet.
 - **`face::render` is a pure function of `Size` and `Face`.** A host render is the exact
   frame the phone draws, pixel for pixel, at the panel's 1080×2280.
-- **ADR 0001, D7.** A picture needs no new package if the host tooling encodes it.
+- **kit ADR 0009.** A picture needs no new package if the host tooling encodes it.
 
 ## Decisions
 
@@ -116,7 +116,8 @@ no list of the status is kept by hand.
 
 **Amended by issue 168**: the operator chose a shorter README. Steps 4 and 6, the
 documentation table and the line linking the roadmap are dropped, and step 2 is one
-compact paragraph. What they said stays in ADR 0001, 0002, 0009, 0010, 0012 and 0015.
+compact paragraph. What they said stays in the kit's ADRs and in ADR 0002, 0009, 0010,
+0012 and 0015.
 
 **Amended by issue 167**: the operator chose to delete `docs/ROADMAP.md`. It was a third
 list of what the issues and the ADRs already record.
@@ -197,7 +198,7 @@ ADRs record. Two of its rows had already gone stale. *Reopens if* a reader needs
 status in one place that the issue tracker cannot give.
 
 **Pillow for the PNG.** The standard library's `zlib` writes an RGBA PNG in a few lines.
-A package fails ADR 0001, D7's first question. *Reopens if* the pictures need resampling
+A package fails kit ADR 0009's first question. *Reopens if* the pictures need resampling
 or text that the example cannot draw.
 
 ## Consequences

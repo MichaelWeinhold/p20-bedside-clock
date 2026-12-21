@@ -47,7 +47,7 @@ status on a lost line as on `exit`.
 These are the ROM's files, already on `system` and never copied into the repository or
 into an image of ours. Run in a `chroot` of `system` from TWRP, with no Android init and
 no property area, `sh`, `toybox` and `adbd --version` all ran (*the ROM's shell without
-Android*). No package comes in, so ADR 0001, D7 is not engaged, and nothing GPL is
+Android*). No package comes in, so kit ADR 0009 is not engaged, and nothing GPL is
 distributed (`docs/SECURITY.md`, *Licensing*).
 
 `gdbserver64` and `strace` are on `system` too. A second `acm` port carries

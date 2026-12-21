@@ -152,7 +152,7 @@ a last resort that gives up the custom ROM.
 - **A device preflight** in `scripts/` checks, before every flash, that the device is
   `ANE-LX1`, both lock states are `UNLOCKED`, the backup is present and hashes to the
   value above, and the image passes D1. The USB reset belongs to it, and the PR that adds
-  it answers ADR 0001, D7 for `pyusb`. Filed under this issue.
+  it answers kit ADR 0009 for `pyusb`. Filed under this issue.
 - **`AGENTS.md`'s *Device safety* states D4**: no command on the phone asks, and the
   hard-brick list never runs. `docs/SECURITY.md`'s *Bricking* follows. Issue 21.
 - **No separate `using-the-phone` skill.** Reading the phone over adb is D4's left column;

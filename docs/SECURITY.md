@@ -37,7 +37,8 @@ named beside the release. The code in this repository is MIT.
 
 - Actions are pinned to commit SHAs; runners to a named Ubuntu image.
 - `uv.lock` and `Cargo.lock` are committed, and CI runs `--locked`.
-- A new package needs its `## Dependency:` section (ADR 0001, D7); on the phone, `std` first.
+- A new package needs its `## Dependency:` section (kit ADR 0009); on the phone, `std`
+  first.
 - Dependabot opens weekly bumps for uv, cargo and the actions.
 
 ## The program on the phone

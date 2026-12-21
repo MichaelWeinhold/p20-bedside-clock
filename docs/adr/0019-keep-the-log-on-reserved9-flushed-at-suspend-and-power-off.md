@@ -209,7 +209,7 @@ needs, and the partition ADR 0014 names for a filesystem of ours should one be w
 it, and ADR 0009, D3 keeps it read-only. *Reopens* never.
 
 **Compressing the records.** A zlib stream would hold about five times the log, but needs
-a crate on the phone (ADR 0001, D7) for a ring that already lasts about a week. *Reopens
+a crate on the phone (kit ADR 0009) for a ring that already lasts about a week. *Reopens
 if* the ring wraps in under three days.
 
 **Reading the log over USB in the release image.** It would skip TWRP, but ADR 0009, D6
