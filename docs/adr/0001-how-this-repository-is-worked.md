@@ -1,6 +1,6 @@
 # 1. Nothing in the pipeline writes to the phone
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Recorded with:** the bootstrap, issue 1. Shrunk by issue 170 to the one decision of
   this repository alone; D1–D5 and D7–D9 repeated what the kit's ADRs decide.
