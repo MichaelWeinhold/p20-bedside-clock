@@ -9,7 +9,7 @@ phone, and publishing something that should not be.
 |---|---|
 | Writing the wrong partition | A soft brick is accepted on this test phone and needs no approval; the partitions that would hard-brick it are never written, erased or formatted. `CLAUDE.md`, *Device safety*; ADR 0005, D4. |
 | Losing the way back | Every partition is backed up off-repository before its first write; `fastboot` and everything before it are never touched, so flashing a backup from fastboot restores the phone. |
-| A boot that never draws | The debug `/init` (P2) comes before anything else boots; there is no tethered boot, so every try writes `/init` on `system` from TWRP, and the rollback is the ROM's `/init` renamed back or the `system` backup written back (ADR 0006). |
+| A boot that never draws | The debug `/init` (ADR 0009) comes before anything else boots; there is no tethered boot, so every try writes `/init` on `system` from TWRP, and the rollback is the ROM's `/init` renamed back or the `system` backup written back (ADR 0006). |
 | Relocking the bootloader | Never done. A relocked bootloader with a modified image is a state that may not recover. |
 | `oeminfo` / `nvme` | Hold the phone's identity and calibration. Never read into the repository, never written. |
 
@@ -37,7 +37,8 @@ named beside the release. The code in this repository is MIT.
 
 - Actions are pinned to commit SHAs; runners to a named Ubuntu image.
 - `uv.lock` and `Cargo.lock` are committed, and CI runs `--locked`.
-- A new package needs its `## Dependency:` section (ADR 0001, D7); on the phone, `std` first.
+- A new package needs its `## Dependency:` section (kit ADR 0009); on the phone, `std`
+  first.
 - Dependabot opens weekly bumps for uv, cargo and the actions.
 
 ## The program on the phone

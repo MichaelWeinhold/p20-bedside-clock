@@ -12,7 +12,7 @@ holds how they got there. A run's output goes in the issue when it changes how t
 handled, in the pull request's body when it changes what the pull request delivers, and
 nowhere else. When a step is done, delete its box and say in the file what is now true;
 `[x]` stays only on checklists that repeat. A procedure meant to be repeated goes in a
-skill. → ADR 0001, D8; kit ADR 0010.
+skill. → kit ADR 0010.
 
 Read this index and the file for the subsystem being changed. A new subsystem is a new file
 and a new row. A reference to another file's heading is a relative link.

@@ -1,7 +1,7 @@
 # 13. Blink the LED red while suspended on a low battery
 
 - **Status:** Accepted
-- **Date:** 2026-11-20
+- **Date:** 2026-12-21
 - **Issue:** #64
 
 ## Context
@@ -47,10 +47,7 @@ threshold, the one ADR 0008, D3 already draws, not a second.
 Under ADR 0010, D2 the LED shows during the two-minute window, and the power-off turns it
 off. Staying suspended under 20 % instead would cost about 4.9 mA against the 1.2 mA off
 draw: about 4 days from 20 % to empty instead of about 16, and an alarm missed sooner if
-the warning goes unseen. The light rides on whatever keeps the phone suspended. Once ADR
-0010's first rejected alternative is taken in its own ADR, since the suspend under
-`alarmd` now reads 4.6 mA, it blinks the whole time the battery is low, at about 7 % over
-the suspend.
+the warning goes unseen. The light rides on whatever keeps the phone suspended.
 
 ### D4. The LED is a device behind a trait of its own
 
@@ -80,9 +77,7 @@ unusable.
 
 ## Consequences
 
-- **Issue 76, under issue 64**: the `Indicator` trait, its adapter, and the rule
-  in `alarm-core` (D1, D2, D4).
-- **Under ADR 0010, D2 the warning is short**: two minutes after each use. It is worth
-  most once suspending whenever the phone is not in use is taken.
+- **The warning is short**: it shows in the window after each use, and while ADR 0010, D2
+  keeps the phone suspended for an alarm, a timer or the power-off toggle.
 - `docs/manual-steps/indicator.md` records the sysfs behaviour the adapter depends on: the
   shared timing register, and the last delay written surviving alone.

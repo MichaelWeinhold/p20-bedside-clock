@@ -1,17 +1,17 @@
 # 5. Flash `kernel` from fastboot, and roll back the same way
 
-- **Status:** Accepted; amended by ADR 0006
-- **Date:** 2026-11-11
+- **Status:** Accepted
+- **Date:** 2026-12-21
 - **Issue:** #7
 
 ## Context
 
 ADR 0004 boots the kernel already on the phone, from the partition named `kernel`
-(`mmcblk0p31`, 25165824 bytes); the phone has no `boot`. Before an image of ours reaches
-it, four things had to be read off the phone: whether an image can be tried without being
-written, how it is written, how the stock image comes back, and what Huawei's boot-fail
-monitor does with a boot that is not Android's. The readings, all of 2026-11-11, were
-taken for issue 7.
+(`mmcblk0p31`, 25165824 bytes); the phone has no `boot`. `kernel` stays stock, and every
+try of ours writes `/init` on `system` (ADR 0006). Four things decide how `kernel` is
+written and restored: whether an image can be tried without being written, how it is
+written, how the stock image comes back, and what Huawei's boot-fail monitor does with a
+boot that is not Android's. They were read off the phone for issue 7.
 
 The bootloader is `Chipset-chicago9.1.0.6(1GA4)_FASTBOOT`, both lock states `UNLOCKED`.
 `recovery_ramdisk` holds TWRP 3.7.0_9-0. The stock image of `kernel` is backed up at
@@ -20,10 +20,10 @@ The bootloader is `Chipset-chicago9.1.0.6(1GA4)_FASTBOOT`, both lock states `UNL
 
 ## Decisions
 
-### D1. Every try writes `kernel`; there is no tethered boot
+### D1. A write to `kernel` is checked on the host; there is no tethered boot
 
-`fastboot boot <image>` downloads the image and then answers `invalid command`. An image
-is therefore tried by writing it:
+`fastboot boot <image>` downloads the image and then answers `invalid command`, so
+nothing is tried without being written. A write to `kernel` is:
 
 ```bash
 shasum -a 256 <image>
@@ -66,10 +66,10 @@ a `dd` onto `/dev/block/by-name/kernel`; that write has not been tried.
 
 ### D4. An agent runs anything on the phone that cannot hard-brick it
 
-On 2026-11-11 the operator gave standing permission for `adb` and `fastboot`. On
-2026-11-12 they widened it to every command on this test phone, erases included: "do what
-ever you wanbt whcih does not brick the phone compleatly. a softbreak is not a problem
-only a hard one where it is compleatly death is". No command on the phone waits for a yes.
+The operator gave standing permission for every command on this test phone, erases
+included: "do what ever you wanbt whcih does not brick the phone compleatly. a softbreak
+is not a problem only a hard one where it is compleatly death is". No command on the
+phone waits for a yes.
 
 The line is a **hard brick**: a phone that can no longer reach fastboot, or that has lost
 what no backup restores. A soft brick — a ROM, recovery or image that no longer boots,
@@ -91,9 +91,9 @@ are never written, erased or formatted, by `fastboot` or by `dd`:
 Neither is the bootloader ever relocked — `flashing lock`, `oem lock` or anything else
 that relocks — since a locked bootloader with a modified image may refuse to boot and to
 unlock again. A partition whose place in the boot chain is not yet known is read and its
-role recorded in `docs/manual-steps/partitions.md` before it is written. Every partition is
-backed up off the repository before its first write, and `~/Local/p20-backups/` is never
-deleted. An image is still written only after D1's sha256 and size check.
+role recorded in `docs/manual-steps/partitions.md` before it is written. Every partition
+is backed up off the repository before its first write, and `~/Local/p20-backups/` is
+never deleted. An image is still written only after D1's sha256 and size check.
 
 ### D5. The boot-fail monitor counts only what raises an error
 
@@ -107,11 +107,10 @@ recovery and a factory reset among its methods.
 So an image of ours is counted as booted after ten minutes up, if its `/init` never
 creates `/eng`, and a try that panics or is cut short before that may be counted as
 failed. How many failures the bootloader takes before it starts eRecovery is not in the
-kernel source; on 2026-11-12 it was read off the phone: **one** `/init` that panicked the
-kernel was enough, and the next boot started eRecovery (issue 17). Whether
-eRecovery touches `kernel` is still unread, since
-nothing was chosen there: from eRecovery, accept nothing, and reach TWRP or fastboot with
-the keys. If it gets in the way, the remedy is ADR 0004, D4's rebuild.
+kernel source; read off the phone in issue 17, **one** `/init` that panicked the kernel
+was enough, and the next boot started eRecovery. Whether eRecovery touches `kernel` is
+unread, since nothing was chosen there: from eRecovery, accept nothing, and reach TWRP or
+fastboot with the keys. If it gets in the way, the remedy is ADR 0004, D4's rebuild.
 
 ## Rejected alternatives
 
@@ -136,10 +135,9 @@ stays the second way back. *Reopens if* `fastboot flash kernel` stops working.
 what keeps the phone recoverable, and asking added none. *Reopens if* a command ever
 leaves the phone unable to reach fastboot.
 
-**Writing only `kernel`, with a yes before any `dd`** — D4 as accepted on 2026-11-11. It
-kept every soft brick out too, which on a test phone costs a stop for approval and buys
-nothing D3 does not. *Reopens if* the phone stops being a test phone, or a soft brick
-ever fails to come back from fastboot.
+**Writing only `kernel`, with a yes before any `dd`.** It keeps every soft brick out too,
+which on a test phone costs a stop for approval and buys nothing D3 does not. *Reopens if*
+the phone stops being a test phone, or a soft brick ever fails to come back from fastboot.
 
 **Huawei's own update paths** — HiSuite, `dload` from an SD card, eRecovery's download.
 Each rewrites far more than `kernel`. *Reopens* never as a way to try an image; at most as
@@ -147,17 +145,17 @@ a last resort that gives up the custom ROM.
 
 ## Consequences
 
-- **The try, the flash and the rollback are in `docs/manual-steps/phone.md`**, and are
-  repeated by a `flashing-the-phone` skill, filed under this issue.
-- **A device preflight** in `scripts/` checks, before every flash, that the device is
+- **The flash and the rollback are in `docs/manual-steps/phone.md`**, and the
+  `flashing-the-phone` skill runs them.
+- **`scripts/device_preflight.py`** checks, before every flash, that the device is
   `ANE-LX1`, both lock states are `UNLOCKED`, the backup is present and hashes to the
-  value above, and the image passes D1. The USB reset belongs to it, and the PR that adds
-  it answers ADR 0001, D7 for `pyusb`. Filed under this issue.
-- **`AGENTS.md`'s *Device safety* states D4**: no command on the phone asks, and the
-  hard-brick list never runs. `docs/SECURITY.md`'s *Bricking* follows. Issue 21.
+  value above, and the image passes D1. It owns the USB reset, through libusb by
+  `ctypes`.
+- **`CLAUDE.md`'s *Device safety* states D4**: no command on the phone asks, and the
+  hard-brick list never runs. `docs/SECURITY.md`'s *Bricking* follows.
 - **No separate `using-the-phone` skill.** Reading the phone over adb is D4's left column;
-  reading it over the debug lifeline is issue 15's.
+  reading it over the debug lifeline is ADR 0009's.
 - **Our `/init` never creates `/eng`**, so the kernel itself counts the boot as
   finished (D5).
 - **Our `/init` goes on `system`, not in `kernel`** (ADR 0006): this ADR's flash and
-  rollback stay the way back for `kernel`, which stays stock.
+  rollback are the way back for `kernel`, which stays stock.

@@ -1,15 +1,15 @@
 # 3. Rust on the device, Python on the host
 
 - **Status:** Accepted
-- **Date:** 2026-11-11
+- **Date:** 2026-12-21
 - **Recorded with:** the bootstrap, issue 1.
 
 ## Context
 
 Two kinds of code live here. One program runs on the phone as PID 1, with nothing beneath
 it but the kernel; if it panics, the phone shows a black screen. The rest runs on the
-laptop: the repository's guards, and later the scripts that unpack and repack the stock
-image and put `/init` on the phone.
+laptop: the repository's guards, and the scripts that put `/init` on the phone, read its
+log back, render the screens and prepare the sounds and the DSP init.
 
 ## Decisions
 
@@ -17,21 +17,22 @@ image and put `/init` on the phone.
 
 Memory safety matters most where there is no debugger and no console. A static musl binary
 is one file at `/init` with no loader and no libc beside it. `clippy` pedantic with
-warnings denied, `unwrap`/`expect`/`panic!` warned on outside tests, and `unsafe` forbidden
-outside adapter crates make the compiler hold most of `AGENTS.md`'s architecture rules.
-The toolchain is pinned in `rust-toolchain.toml`.
+warnings denied, `unwrap`/`expect`/`panic!` warned on outside tests, and `unsafe`
+forbidden outside adapter crates make the compiler hold most of `CLAUDE.md`'s architecture
+rules. The toolchain is pinned in `rust-toolchain.toml`.
 
-**Rejected: C.** It needs no toolchain beyond the kernel's, and most kernel examples are in
-it, but it gives up the safety and the lints that replace a debugger here. *Reopens if*
+**Rejected: C.** It needs no toolchain beyond the kernel's, and most kernel examples are
+in it, but it gives up the safety and the lints that replace a debugger here. *Reopens if*
 the binary must link a vendor C library that cannot be wrapped.
 
 ### D2. Host tooling is Python 3.12 with `uv`
 
-The guards are proven Python, and boot-image tooling (`mkbootimg` and friends) is Python
-already. `ruff`, `mypy` strict and `pytest` run on it.
+The guards are proven Python, and the device tooling — `system_push.py`,
+`serial_shell.py`, `phone_log.py`, `dsp_init.py` — drives `adb` and parses what the phone
+returns. `ruff`, `mypy` strict and `pytest` run on it.
 
-**Rejected: shell scripts.** They cannot be typed or unit-tested the way the boot-image
-round trip must be. A one-line wrapper is fine; logic is not.
+**Rejected: shell scripts.** They cannot be typed or unit-tested the way a push that
+checks its own hashes must be. A one-line wrapper is fine; logic is not.
 
 ### D3. Hardware sits behind traits, and the logic is tested on the host
 

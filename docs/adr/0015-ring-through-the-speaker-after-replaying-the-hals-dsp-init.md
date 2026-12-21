@@ -1,18 +1,15 @@
 # 15. Ring through the speaker after replaying the HAL's DSP init
 
-- **Status:** Accepted; D1 amended with the wait after the replay by issue 92, D2 with the
-  volume by issue 110
-- **Date:** 2026-11-21
+- **Status:** Accepted
+- **Date:** 2026-12-21
 - **Issue:** #14
-- **Amends:** ADR 0014, D2
 
 ## Context
 
-The plan parked the speaker as its largest risk: Kirin audio runs through a HiFi DSP that
-Android's audio HAL sets up. Issue 14 asks whether `alarmd`, as `/init` on `system` with
-no Android userspace, can play a sound through the speaker when an alarm rings, and at
-what cost. ADR 0014 keeps sounds as files on `system`, read-only, and leaves their format
-to this issue.
+The speaker is the riskiest device: Kirin audio runs through a HiFi DSP that Android's
+audio HAL sets up. Issue 14 asks whether `alarmd`, as `/init` on `system` with no Android
+userspace, can play a sound through the speaker when an alarm rings, and at what cost.
+ADR 0014 keeps sounds as files on `system`, read-only; this ADR decides their format.
 
 The readings, from TWRP, the debug `/init` and the ROM on 2026-11-21, were taken for
 issue 14:
@@ -44,58 +41,55 @@ It does not send the two USB audio queries. An `ioctl` that fails is `HardwareEr
 the alarm rings on the vibrator alone (architecture rule 3).
 
 **The messages are a file on `system`, never in the repository.** The parameter block is
-`odm`'s data, read off the phone (AGENTS.md). A host script records it under the ROM,
-whose `/init` stays on `system` as `init.rom`:
+`odm`'s data, read off the phone (`CLAUDE.md`, *Device safety*). `scripts/dsp_init.py`
+records it under the ROM, whose `/init` stays on `system` as `init.rom`:
 
 1. stop `audioserver` and the HAL;
-2. start the HAL under an on-device recorder that `ptrace`s it;
+2. start the HAL under `dsp-recorder`, an on-device recorder that `ptrace`s it;
 3. keep only the messages' bodies and their `ioctl` kinds;
 4. put the file on `system` by ADR 0014, D3's steps.
 
 `alarmd` builds each argument struct itself. It sends the file as it is and does not try
 to understand it.
 
-**Amended by issue 92**: a stream started within milliseconds of the replay played at an
-eighth of its speed, unheard, and the DSP's watchdog fired when it ended; started 2 s or
-10 s after it, 6 s of the clip played in 6.03 s and 6.04 s. Issue 14's heard run had about
-5 s between the two by chance. `alarmd` replays the messages at start-up, and a ring
-within 5 s of the replay waits out the rest. A second replay, into a DSP that had played,
+**A ring starts at least 5 s after the replay.** A stream started within milliseconds of
+the replay played at an eighth of its speed, unheard, and the DSP's watchdog fired when it
+ended; started 2 s or 10 s after it, 6 s of the clip played in 6.03 s and 6.04 s.
+`alarmd` replays the messages at start-up, and a ring within 5 s of the replay waits out
+the rest. A second replay, into a DSP that had played,
 did no harm.
 
 ### D2. The route is `media-speaker`'s controls, set at each ring and unset after it
 
-A host script reads `mixer_paths_anne.xml` from the `odm` backup. It writes the 257
-top-level defaults and `media-speaker`'s 15 controls as name and value, one per line, to a
-second file on `system`, by the same steps. When a ring starts, `alarmd` sets them
-through `controlC0`'s element `ioctl`s by name. When the ring ends, it sets the 15 back to
-their defaults, so the class-D is not left on between rings. The follow-up's reading of
-the draw after a ring checks that this is enough.
+`scripts/speaker_route.py` reads `mixer_paths_anne.xml` from the `odm` backup. It writes
+the 257 top-level defaults and `media-speaker`'s 15 controls as name and value, one per
+line, to a second file on `system`, by the same steps. When a ring starts, `alarmd` sets
+them through `controlC0`'s element `ioctl`s by name. When the ring ends, it sets the 15
+back to their defaults, so the class-D is not left on between rings.
 
 `CLASSD_VOLTAGE_CONFIG` refuses its value under every `/init` and is skipped. The speaker
-sounded without it. The volume is the route's and the DSP's as recorded; a volume setting
-is not decided here.
+sounded without it.
 
-**Amended by issue 110**: the volume is set by scaling the samples before each write, 3 dB
-a step from unity, so the route and the DSP's block stay as recorded and neither changes
-at runtime.
+**The volume scales the samples before each write**, 3 dB a step from unity, so the route
+and the DSP's block stay as recorded and neither changes at runtime.
 
 ### D3. A sound is a WAV file, PCM 16-bit, 48000 Hz, stereo, converted on the host
 
-The host converts any sound with `ffmpeg` before ADR 0014, D3's push. That includes the
-operator's MP3 and the ROM's Vorbis alarms, and the converted file is the one format
-PCM device 0 accepts. `alarmd` reads the RIFF header and plays the data as it is. A file
-in any other format, at any other rate or with another channel count is `HardwareError`,
-and `alarmd` never resamples or decodes. The phone needs no decoder and no resampler,
-and `alarmd` takes no dependency for audio (ADR 0001, D7).
+`scripts/alarm_sound.py` converts any sound with `ffmpeg` before ADR 0014, D3's push. That
+includes the operator's MP3 and the ROM's Vorbis alarms, and the converted file is the one
+format PCM device 0 accepts. `alarmd` reads the RIFF header and plays the data as it is. A
+file in any other format, at any other rate or with another channel count is
+`HardwareError`, and `alarmd` never resamples or decodes. The phone needs no decoder and
+no resampler, and `alarmd` takes no dependency for audio (kit ADR 0009).
 
-**This amends ADR 0014, D2**, which used the ROM's alarm sounds as they are. The ROM's
-Vorbis files stay where they are. Converted copies go beside them as `.wav` and are the
-only files `alarmd` offers. All eleven decoded are 16.1 MiB; `system` has 1.8 GiB free.
+The ROM's Vorbis files stay where they are. Converted copies go beside them as `.wav` and
+are the only files `alarmd` offers (ADR 0014, D2). All eleven decoded are 16.1 MiB;
+`system` has 1.8 GiB free.
 
 ### D4. The cost is one adapter crate, `speaker`, behind one trait
 
-`alarm_core::hardware` gains a `Speaker` trait that starts and stops a sound. The new
-crate `speaker` is its adapter, and the only code that opens `/dev/hifi_misc`,
+`alarm_core::hardware` has a `Speaker` trait that starts and stops a sound. The crate
+`speaker` is its adapter, and the only code that opens `/dev/hifi_misc`,
 `controlC0` and `pcmC0D0p` (architecture rules 2 and 6). Neither the display nor the
 vibrator changes.
 
@@ -109,11 +103,11 @@ The `ioctl`s it needs:
 
 **The sound plays on a thread of the adapter's own.** The largest buffer is 3840 frames,
 80 ms, which is shorter than any wait in `alarmd`'s event loop. The thread loops the file
-until `stop`, while the vibrator pulses as issue 13 built it.
+until `stop`, while the vibrator pulses.
 
-**The draw while ringing was not read.** It is read by the adapter's follow-up. A ring
-lasts minutes a day, so it does not change ADR 0008's and ADR 0010's power plan unless
-the draw goes on after `stop`.
+**The draw while ringing, and after `stop`, has not been read.** A ring lasts minutes a
+day, so it does not change ADR 0008's and ADR 0010's power plan unless the draw goes on
+after `stop`.
 
 ## Rejected alternatives
 
@@ -124,7 +118,7 @@ stops working and a new recording cannot be made.
 **The parameter block built by `alarmd` from `odm`'s XML.** That means reimplementing the
 HAL's `ap_param_init` for four algorithm files, for a block that does not change while
 `alarmd` runs. *Reopens if* the ROM leaves `system`, so the HAL can no longer be
-recorded, or if the block must change at runtime, for a volume for example.
+recorded, or if the block must change at runtime.
 
 **A smaller, hand-written init.** `SET_DEVICE` alone left the DSP eight times too slow,
 and its watchdog fired, but its stream started straight after it, which issue 92 found
@@ -154,13 +148,9 @@ the device tree enables one.
 
 ## Consequences
 
-- **The recorder and the two host scripts are a follow-up under this issue.** They make
-  D1's messages and D2's route into files on `system`, checked by sha256. Two recordings
-  from two starts of the HAL must give the same file.
-- **The `speaker` adapter and the ring through it are a follow-up under this issue**,
-  waiting for the first. It rings with a sound on `system` and with the vibrator. It is
-  heard after a cold boot, after a suspend and after a power-on alarm, and the draw is
-  read while it rings and after it stops.
-- **Issue 87's script converts a sound to D3's WAV before it pushes it**, and issue 86's
-  choice lists only `.wav` files.
+- **D1's messages and D2's route are files on `system`** under `/system/etc/alarmd/`,
+  checked by sha256 (`docs/manual-steps/audio.md`). When either is missing or malformed,
+  `alarmd` logs `opening the speaker` and rings on the vibrator alone.
+- **Two recordings from two starts of the HAL must give the same file.**
+- **The settings screen lists only `.wav` files** (ADR 0014, D4).
 - **`system` keeps the ROM's `init.rom`**, which a new recording needs.

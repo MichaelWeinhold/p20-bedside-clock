@@ -1,25 +1,23 @@
 # 9. A serial shell over USB, and the log in pstore
 
-- **Status:** Accepted; D2 amended for a lost line by issue 55, D3 for the prefix by issue
-  160, and D3 by ADR 0019 for a log that survives a power-off
-- **Date:** 2026-11-12
+- **Status:** Accepted
+- **Date:** 2026-12-21
 - **Issue:** #15
-- **Amends:** ADR 0002's consequence on the serial console
 
 ## Context
 
-The phone has no serial console, so a boot that fails is a black screen. P2 promises a
-lifeline before anything else boots: "USB gadget networking and SSH, or `ramoops`". Issue
-15 asks which, now that ADRs 0004 to 0006 have settled what it stands on:
+The phone has no serial console, so a boot that fails is a black screen. A lifeline comes
+before anything else boots: USB gadget networking and SSH, or `ramoops`. Issue 15 asks
+which, on what ADRs 0004 to 0006 settle:
 
 - Our program is `/init` on `system`, which the kernel mounts read-only; there is no
   initramfs (ADR 0006).
-- There is no tethered boot. Every try is a write to `system` from TWRP (ADR 0005, D1;
-  ADR 0006, D3).
+- There is no tethered boot. Every try of a new `/init` is a write to `system` from TWRP
+  (ADR 0005, D1; ADR 0006).
 - The kernel's only USB Ethernet function is RNDIS, and macOS has no RNDIS driver
   (ADR 0004, D2).
 
-The readings were taken for issue 15, and for issues 6 and 17 before it.
+The readings were taken for issues 6, 9, 15 and 17.
 
 ## Decisions
 
@@ -32,8 +30,7 @@ driver installed, from an `acm` function added beside the ROM's adb (*a CDC-ACM 
 beside adb, in the ROM*). The kernel has `USB_CONFIGFS_ACM` built in, so it costs no
 rebuild and no package on either side.
 
-**That a gadget with `acm` alone enumerates under our `/init` the same way is assumed**:
-in the ROM it sat beside `ffs.adb`, on the ROM's descriptors. Issue 9 proves it.
+A gadget with `acm` alone enumerates the same way under the debug `/init` (issue 9).
 
 ### D2. The shell is the ROM's `mksh`, and exiting it on request reboots into TWRP
 
@@ -47,25 +44,24 @@ status on a lost line as on `exit`.
 These are the ROM's files, already on `system` and never copied into the repository or
 into an image of ours. Run in a `chroot` of `system` from TWRP, with no Android init and
 no property area, `sh`, `toybox` and `adbd --version` all ran (*the ROM's shell without
-Android*). No package comes in, so ADR 0001, D7 is not engaged, and nothing GPL is
+Android*). No package comes in, so kit ADR 0009 is not engaged, and nothing GPL is
 distributed (`docs/SECURITY.md`, *Licensing*).
 
 `gdbserver64` and `strace` are on `system` too. A second `acm` port carries
 `gdbserver64`, should a source-level debugger be wanted; it is not built until then.
 
-### D3. The log is the kernel log, read back from pstore, and from `dfx` after an early panic
+### D3. The log is the kernel log, from pstore, and from `dfx` after an early panic
 
-`/init` writes each line it logs to `/dev/kmsg`, prefixed `p20-alarm-os:`. It needs no
-transport to be read later:
+`/init` writes each line it logs to `/dev/kmsg`, prefixed `p20-bedside-clock:`; an image
+built before ADR 0018's rename prefixes `p20-alarm-os:`, so a read matches both. It needs
+no transport to be read later:
 
 | What ended the boot | Where its log is | Read from |
 |---|---|---|
 | a reboot, or a panic once the boot counted as good | pstore: `console-ramoops-0`, and `dmesg-ramoops-0` for a panic | the debug shell's `/sys/fs/pstore`, or TWRP's |
 | a panic in `/init`, which starts eRecovery (ADR 0005, D5) | `dfx`, `mmcblk0p41`; reaching TWRP with the keys empties pstore | TWRP, `dd if=/dev/block/by-name/dfx` |
-| a hang | nothing yet | the keys, TWRP, and `dfx` |
-
-**Amended by issue 160**: an image built after ADR 0018's rename prefixes
-`p20-bedside-clock:`, so a read matches both prefixes.
+| under `alarmd`: a power-off, a forced restart, a panic in `alarmd` | the log ring on `reserved9` (ADR 0019) | TWRP, `scripts/phone_log.py` |
+| a hang with the panel lit | the ring, to the last suspend before it | the keys, TWRP, and `dfx` |
 
 pstore has 512 KiB for the console, 128 KiB for `pmsg` and three 128 KiB oops records. A
 sysrq panic in the ROM came back by itself in 39 s with all three kept and no eRecovery
@@ -88,12 +84,12 @@ Every candidate this ADR picks is in. ADR 0004, D4's conditions for a rebuild st
 
 ### D5. The loop is a host script on the serial port, under the phone's rules
 
-A host script in `scripts/` opens `/dev/cu.usbmodem*` raw with the standard library's
+`scripts/serial_shell.py` opens `/dev/cu.usbmodem*` raw with the standard library's
 `termios`, sends one command with an end marker, reads to the marker or a timeout, and
 prints what came back with the shell's exit status. An agent runs it like any other
 command, so a reading enters the session as its output.
 
-- **An agent runs anything over it without asking**, as `AGENTS.md`, *Device safety*,
+- **An agent runs anything over it without asking**, as `CLAUDE.md`, *Device safety*,
   allows for `adb`. The shell is root, so the hard-brick list holds for every `dd` and
   every write under `/dev/block`.
 - **A binary for a try goes over the link**, `base64` into the `tmpfs` on `/mnt`, and
@@ -105,9 +101,9 @@ command, so a reading enters the session as its output.
 
 The debug `/init` is its own crate, built `#![no_main]` like every `/init` (ADR 0006,
 D2). `alarmd` holds no gadget code and starts no shell, so a release image opens no
-link. The promotion checklist gains a line: `/init` on `system` hashes to the `alarmd`
-built from the commit being promoted. How the shell rides beside `alarmd` once P3 needs
-both is decided then.
+link. The promotion checklist holds a line for it: `/init` on `system` hashes to the
+`alarmd` built from the commit being promoted. A shell beside `alarmd` is decided when one
+is needed.
 
 ## Rejected alternatives
 
@@ -128,9 +124,8 @@ moving files over the serial link holds the loop up.
 **`netconsole`.** Not in the kernel, and it needs a network link the Mac can use.
 *Reopens with* NCM or ECM above.
 
-**The kernel console on the panel.** `VT` is off, so there is no `fbcon`, and the panel
-is not lit under our `/init` until the display adapter takes it over (issue 37). *Reopens
-if* the kernel is rebuilt with `VT`.
+**The kernel console on the panel.** `VT` is off, so there is no `fbcon`. *Reopens if*
+the kernel is rebuilt with `VT`.
 
 **A hardware UART on the board's test points.** The command line names `console=ttyS0`
 and the kernel has the PL011 console, but it means opening the phone, finding pads, and a
@@ -143,10 +138,6 @@ the job, and nothing new is built or fetched. *Reopens when* the ROM's files lea
 
 ## Consequences
 
-- **Issue 9 is rescoped**: a debug `/init` that serves the ROM's shell on a serial gadget
-  and reboots into TWRP when it exits. It proves D1's assumption.
-- **A host script for the loop** is issue 42, after issue 9.
-- **`docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md` and `README.md`** say
-  serial shell where they said SSH, in this change.
-- **The flashing skill's step 5** reads an image of ours over the shell, as part of
-  issue 42.
+- **A shell on the phone needs the debug `/init` on `system`** in place of `alarmd`; a
+  release image is read only through its log (D3).
+- **The flashing skill's step 5** reads an image of ours over the shell.

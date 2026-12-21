@@ -1,12 +1,12 @@
 # 4. Boot the kernel already on the phone
 
-- **Status:** Accepted; D3 superseded by ADR 0006
-- **Date:** 2026-11-11
+- **Status:** Accepted
+- **Date:** 2026-12-21
 - **Issue:** #6
 
 ## Context
 
-ADR 0002 keeps a vendor kernel and replaces the userspace, and leaves open which build.
+ADR 0002 keeps a vendor kernel and replaces the userspace; this ADR picks the build.
 There were three candidates: the kernel in the image the phone boots today, a postmarketOS
 `huawei-anne` port, and Huawei's published source. Each was read on 2026-11-11; the
 phone's own readings were taken for issue 6.
@@ -15,18 +15,17 @@ The phone runs an unofficial LineageOS build for Android 9. Its image is in the 
 named `kernel` — the phone has no `boot` partition — and holds a header-v0 image with a
 gzip kernel, `4.9.319-Abdelhay-KSU-`, and no ramdisk. The bootloader boots it
 system-as-root: it appends `skip_initramfs root=PARTUUID=<system>` to the command line,
-and the kernel honours `skip_initramfs`.
+the kernel honours `skip_initramfs`, and no ramdisk is ever loaded (ADR 0006).
 
 ## Decisions
 
 ### D1. Boot the kernel that is in `kernel` today, unchanged
 
-The image keeps the gzip kernel from the stock image byte for byte, with the header's base
-`0x478000`, its offsets, page size 2048, header version 0 and command line. It is the only
-candidate known to drive this phone's panel, touch, RTC and suspend, and its config
-already has every option the image needs (D2). Its source is
-`github.com/Abdelhay-Ali/android_kernel_huawei_hi6250_KernelSU`, 4.9.319; the exact commit
-is not recorded in the binary. The image equals that repository's release
+`kernel` keeps the stock image byte for byte; our `/init` goes on `system` (ADR 0006).
+The running kernel is the only candidate known to drive this phone's panel, touch, RTC
+and suspend, and its config already has every option the image needs (D2). Its source is
+`github.com/Abdelhay-Ali/android_kernel_huawei_hi6250_KernelSU`, 4.9.319; the exact
+commit is not recorded in the binary. The image equals that repository's release
 `2024-04-01-1230`, whose tag is commit `4a89ea72d610f5e3cd7d23d9d3b0919eba9fa8a2`
 (issue 46).
 
@@ -47,34 +46,13 @@ is not recorded in the binary. The image equals that repository's release
 the ACM serial function, which macOS drives natively, or RNDIS to a Linux host; SSH over
 NCM to the Mac would need a rebuilt kernel (D4).
 
-### D3. The first image proves its initramfs runs; a renamed parameter is the fallback
-
-**Superseded by ADR 0006.** Issue 17's try disproved the assumption: the bootloader loads
-no ramdisk from `kernel` at all, and adds `skip_initramfs` whatever the image carries.
-The decision as accepted:
-
-The bootloader may add `skip_initramfs` only because today's image carries no ramdisk.
-That is an assumption: LineageOS 20 for `anne` packs its ramdisk into the `kernel` image
-(`BOARD_CUSTOM_BOOTIMG_HAS_RAMDISK := false` in `android_device_huawei_hi6250-9-common`)
-and boots a kernel whose `init/initramfs.c` honours the flag, which works only if the
-bootloader drops it. It has not been observed on this phone.
-
-The first image with a ramdisk therefore proves it: its `/init` writes a marker to
-`/dev/kmsg` and reboots, and the marker is read from `/sys/fs/pstore` once the stock image
-is back. A skipped initramfs fails safe — the kernel mounts `system` and the ROM boots.
-
-If the flag survives, host tooling renames the `skip_initramfs` setup string inside the
-decompressed kernel to one of the same length, as Magisk does on system-as-root devices,
-and recompresses it. That is the only change to the kernel this ADR allows.
-
 ### D4. A rebuilt kernel waits for a need the running one cannot meet
 
 Both 4.9 trees build with published toolchains — the running kernel's with Linaro GCC 7.5,
 LineageOS 20's with clang `r416183b` — from the config in `/proc/config.gz`. Neither build
 has been tried here. A rebuild costs a cross toolchain on the laptop and in CI, and a
 kernel nobody has booted on this phone. It is taken only for one of: SSH to the Mac over
-NCM or ECM, Huawei's boot-fail monitor getting in the way, or the kernel refusing our
-`/init` on `system` (ADR 0006).
+NCM or ECM, or Huawei's boot-fail monitor getting in the way (ADR 0005, D5).
 
 ## Rejected alternatives
 
@@ -100,12 +78,12 @@ builds and boots wins.
 
 ## Consequences
 
-- **The boot image is in `kernel`, not `boot`.** `AGENTS.md`'s device-safety rule names a
-  partition this phone does not have, and is corrected under this issue.
+- **The phone has no `boot` partition.** The kernel's image is in `kernel`, which stays
+  stock (`CLAUDE.md`, *Device safety*).
 - **Huawei's boot-fail monitor is on** (`HW_BFMR_HISI=y`, `hw_bfm_enable=1`,
   `hw_bfr_enable=1`). An image that never reports a finished Android boot may be counted
-  as failed and sent to eRecovery, which is never written and restores the phone. The
-  flashing research, issue 7, measures it.
+  as failed and sent to eRecovery, which is never written and restores the phone.
+  ADR 0005, D5 says what it counts.
 - **The corresponding source** of a distributed image is the running kernel's tree in D1,
   not Huawei's.
 - **The panel is fbdev**, so the display adapter writes `/dev/graphics/fb0`.

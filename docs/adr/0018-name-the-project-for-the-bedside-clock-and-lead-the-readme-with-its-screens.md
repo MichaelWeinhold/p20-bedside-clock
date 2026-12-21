@@ -1,44 +1,36 @@
 # 18. Name the project for the bedside clock, and lead the README with its screens
 
-- **Status:** Accepted; D4 amended with a shorter README by issue 168, and without the
-  roadmap by issue 167
-- **Date:** 2026-12-19
+- **Status:** Accepted
+- **Date:** 2026-12-21
 - **Issue:** #141
 
 ## Context
 
-Issue 141 asks for a better name, description and README, in a state the operator can
-point a job application at. The repository must not look as if it was built for that.
-The findings are in issue 141's *Scope*. In short:
+Issue 141 asks for a name, description and README the operator can point a job application
+at, without the repository looking built for that. The findings are in issue 141's
+*Scope*:
 
-- **The name says one feature and too much system.** `p20-alarm-os` names the alarm, but
-  the image also has a timer, settings, a battery display and a low-battery light. It
-  says *OS*, but the project is one program as `/init` on the vendor kernel. ADR 0002
-  chose that over building a system.
-- **The name is used beyond GitHub.**
-  - Every kernel-log line starts with `p20-alarm-os: ` (`pid1::kmsg::PREFIX`).
-  - The debug `/init`'s USB gadget names itself `p20-alarm-os`.
-  - Tests assert both strings, and `docs/manual-steps/phone.md` greps pstore for the
-    prefix.
-  - It is also in `Cargo.toml`'s `repository`, `pyproject.toml`'s package name, the
-    README's badge and `docs/manual-steps/github.md`'s `gh` calls.
-- **The description says alarm clock only.** Two topics are wrong: `initramfs`
-  contradicts ADR 0006, and `postmarketos` was rejected by ADR 0002.
-- **The README shows the process before the product.**
-  - It has no picture.
-  - Its first screen is a 20-row status table of decisions.
-  - Two of its rows are stale: *one daily alarm*, and *the speaker is parked*.
+- **`p20-alarm-os` named one feature and claimed a system.** The image also has a timer,
+  settings, a battery display and a low-battery light, and it is one program as `/init`
+  on the vendor kernel (ADR 0002).
+- **The name was used beyond GitHub**: in the kernel-log prefix
+  (`pid1::kmsg::PREFIX`), in the debug `/init`'s USB gadget, in their tests, in
+  `docs/manual-steps/`, `Cargo.toml`, `pyproject.toml` and the README's badge.
+- **The description said alarm clock only**, and two topics contradicted ADRs:
+  `initramfs` (ADR 0006) and `postmarketos` (ADR 0002).
+- **The README showed the process before the product**: no picture, and a hand-kept
+  status table of decisions as its first screen, two of its rows stale.
 
 What bounds the answer:
 
 - **Nothing is added only to impress.** Every change also serves someone running,
   reading or maintaining the project.
 - **Nothing read off the phone is committed** (`.gitignore`, `checks / secrets`). A
-  photo of the phone is the operator's own picture, not a device file, but none exists
-  yet.
+  photo of the phone is the operator's own picture, not a device file, but none is in
+  the repository.
 - **`face::render` is a pure function of `Size` and `Face`.** A host render is the exact
   frame the phone draws, pixel for pixel, at the panel's 1080×2280.
-- **ADR 0001, D7.** A picture needs no new package if the host tooling encodes it.
+- **kit ADR 0009.** A picture needs no new package if the host tooling encodes it.
 
 ## Decisions
 
@@ -69,57 +61,47 @@ The rename reaches every place the name is used:
   - Their tests change with them.
 - **Procedures.** `docs/manual-steps/phone.md` greps for `p20-(alarm-os|bedside-clock)`.
   An image built before the rename may still be on the phone or be rolled back to, so
-  both names must match. ADR 0009's mention of the prefix gets an amendment line.
+  both names must match, as ADR 0009, D3 says.
 - **Repository.**
   - `Cargo.toml`'s `repository`.
   - `pyproject.toml`'s `p20-bedside-clock-tools`, and `uv.lock` with it.
   - `tests/test_check_dependencies.py`.
   - The `gh` calls in `docs/manual-steps/github.md`.
-- **Outside the repository**, the operator's own step:
-  - the GitHub rename, which redirects the old URL;
-  - the local checkout's directory, if it is renamed. The agent client's per-project
-    memory is keyed on that path and moves with it.
+- **Outside the repository**, the operator's own step: the GitHub rename, which
+  redirects the old URL. The local checkout's directory keeps `p20-alarm-os`, since the
+  agent client's per-project memory is keyed on that path.
 
 ### D3. The description says what it is, what it does and how
 
 > A bedside clock made from an old Huawei P20 Lite: the stock Linux kernel, and one
-> static Rust program as `/init` in place of Android. Alarms, a timer, and deep sleep
+> static Rust program as `/init` in place of Android. Alarms, a timer, and powered off
 > between uses.
 
 The topics are `rust`, `embedded-linux`, `aarch64`, `musl`, `framebuffer`,
-`alarm-clock`, `huawei` and `pid1`. `initramfs`, `postmarketos` and `android-device`
-come off.
+`alarm-clock`, `huawei` and `pid1`; `initramfs`, `postmarketos` and `android-device` are
+not among them.
 
 ### D4. The README leads with the product, then how it works, then how it is worked
 
 In this order:
 
 1. **Title, one sentence, the screens (D5).** At most one badge: the pipeline's.
-2. **What it does.** A short paragraph, not a checklist:
-   - up to 12 alarms with weekdays, a fade-in and a chosen sound;
-   - a timer that runs a length without saving it;
-   - the panel lit only when touched;
-   - a suspend, then power off until the RTC switches the phone on for the alarm;
-   - the charge held at 80 %, and the LED blinking on a low battery.
+2. **What it does.** One compact paragraph, not a checklist: up to 12 alarms with
+   weekdays, a fade-in and a chosen sound; a timer that runs a length without saving it;
+   the panel lit only when touched; a suspend, then power off until the RTC switches the
+   phone on for the alarm; the charge held at 80 %, and the LED blinking on a low
+   battery.
 3. **How it works.** The boot diagram, `alarmd` as PID 1, and `alarm-core` kept free of
    hardware.
-4. **What was hard.** Brought up to date: the speaker rings after a replay of the HAL's
-   DSP init (ADR 0015), debugging is blind, and the modem holds the deep-sleep vote.
-5. **Running it on your own P20 Lite.** As today.
-6. **How this repository is worked.** As today, shortened to its bullets and ADR 0001.
-   It is part of what the project is, so it stays and is stated plainly.
-7. **Documentation, Development, License.** As today.
+4. **Running it on your own P20 Lite.**
+5. **Development, License.**
 
-**The status table leaves the README.** The closed issues and each ADR's `Status:` line
-are the only record of the status. The table's two stale rows stop being a risk, because
-no list of the status is kept by hand.
+What is hard about the phone and how the repository is worked are in the ADRs, the
+kit's included, not in the README.
 
-**Amended by issue 168**: the operator chose a shorter README. Steps 4 and 6, the
-documentation table and the line linking the roadmap are dropped, and step 2 is one
-compact paragraph. What they said stays in ADR 0001, 0002, 0009, 0010, 0012 and 0015.
-
-**Amended by issue 167**: the operator chose to delete `docs/ROADMAP.md`. It was a third
-list of what the issues and the ADRs already record.
+**No list of the status is kept by hand**: no status table in the README, and no
+roadmap file. The closed issues and each ADR's `Status:` line are the only record of
+it.
 
 ### D5. The screens are host renders, kept in `docs/images/` and tied to the fixtures
 
@@ -160,13 +142,6 @@ state, with how to repeat it.
 - It keeps the voice the docs already have: short declarative sentences, the reasons
   linked to their ADR.
 
-### D8. The follow-ups run rename, renders, then README
-
-1. **The rename (D1 to D3).** It goes first, so the README is written once with its
-   final URLs.
-2. **The renders (D5).** They do not depend on the rename and can run beside it.
-3. **The README and the social preview (D4, D6, D7).** Blocked by both.
-
 ## Rejected alternatives
 
 **Keep `p20-alarm-os`.** It names one feature and says OS. *Reopens if* the rename's
@@ -184,9 +159,9 @@ longer belongs in it.
 the gadget would carry a name that appears nowhere else. *Reopens if* a second image
 lineage needs the old prefix kept.
 
-**Photos instead of renders.** None exist, and a render is the exact frame the phone
-draws. *Reopens when* the operator takes one; it is added beside the renders, not
-instead of them.
+**Photos instead of renders.** None is in the repository, and a render is the exact frame
+the phone draws. *Reopens when* the operator takes one; it is added beside the renders,
+not instead of them.
 
 **Render the picture in CI and compare it pixel for pixel.** That needs `cargo` inside
 pytest, or a new job, to catch what the fixture hashes already catch. *Reopens if* the
@@ -197,7 +172,7 @@ ADRs record. Two of its rows had already gone stale. *Reopens if* a reader needs
 status in one place that the issue tracker cannot give.
 
 **Pillow for the PNG.** The standard library's `zlib` writes an RGBA PNG in a few lines.
-A package fails ADR 0001, D7's first question. *Reopens if* the pictures need resampling
+A package fails kit ADR 0009's first question. *Reopens if* the pictures need resampling
 or text that the example cannot draw.
 
 ## Consequences
@@ -205,10 +180,8 @@ or text that the example cannot draw.
 - **Kernel-log greps change.** Lines from images built after the rename start with
   `p20-bedside-clock: `. The manual steps match both prefixes. The recorded history keeps
   the old one.
-- **The debug shell's device path changes** to `/dev/cu.usbmodemp20_bedside_clock1`
-  once a debug `/init` built after the rename is on the phone.
+- **The debug shell's device path is** `/dev/cu.usbmodemp20_bedside_clock1` for a debug
+  `/init` built after the rename.
 - **Every fixture change on the three list screens renders the picture again** in the
   same PR. The pytest enforces it.
 - **The issues and the ADRs are the only place the status is kept.** No file lists it.
-- **The follow-ups are filed under this issue**: the rename, the renders, and the README
-  with the social preview.
