@@ -96,20 +96,20 @@ It turns the panel off with `FBIOBLANK` on that descriptor, never by closing it.
 | `sound` | `Volume`, its gain in Q16, unity at 15 and 3 dB less a step; `SoundName`: a file name of `A`–`Z`, `a`–`z`, `0`–`9`, `.`, `_` and `-`, at most 64 bytes, starting with a letter or a figure and ending in `.wav`; `Sound`: the chosen sound loaded once into the speaker, and again when the choice changes, a sound that does not load or none chosen leaving the speaker unstarted and the ring on the vibrator alone; the speaker started once at the level the ringer is heard at when an alarm or a timer rings, sent a new volume while it rings, and stopped at a dismissal; a speaker that fails to start is left alone until the next ring |
 | `warning` | `Warning`: the indicator lit while the battery reads at or below the 20 % mark off the cable, cleared otherwise and on a battery that cannot be read; written on the first turn and then only on a change, since a write restarts the PMU's blink; an indicator that fails is left alone until the battery changes — ADR 0013, D2 |
 
-The panel is the legacy framebuffer, `/dev/fb0` under our `devtmpfs`, with no DRM (ADR
-0004). Its backlight is `/sys/class/leds/lcd_backlight0/brightness`, 4000 after a reboot,
-the bootloader's level; `framebuffer` refuses to open without it. Lighting the panel
-unblanks `fb0` and then writes the brightness, and turning it off powers `fb0` down, which
-takes the backlight with it.
+The panel is the legacy framebuffer, `/dev/fb0` under our `devtmpfs`, with no DRM
+(ADR 0004). Its backlight is `/sys/class/leds/lcd_backlight0/brightness`, 4000 after a
+reboot, the bootloader's level; `framebuffer` refuses to open without it. Lighting the
+panel unblanks `fb0` and then writes the brightness, and turning it off powers `fb0` down,
+which takes the backlight with it.
 
 `battery` reads `capacity`, `status`, `voltage_now`, `temp`, `current_now` and `health`
 under `/sys/class/power_supply/Battery`, each value ending in one `\n`, and stops and
 restarts charging by writing `enable_charger` 0 or 1 under
-`/sys/class/hw_power/charger/charge_data`, as the ROM does (ADR 0007, D2 and D3). With
-`enable_charger` 0, `status` reads `Not charging`. `status` says that the cable is in,
-not that the cable powers the phone: with `enable_hiz` 1 in the same directory, USB input
-is cut and the battery carries the phone while `status` still reads `Full`. `enable_hiz` is
-for measuring the draw by hand, and no adapter writes it.
+`/sys/class/hw_power/charger/charge_data`, as the ROM does (ADR 0008, D3; ADR 0007, D3).
+With `enable_charger` 0, `status` reads `Not charging`. `status` says that the cable is
+in, not that the cable powers the phone: with `enable_hiz` 1 in the same directory, USB
+input is cut and the battery carries the phone while `status` still reads `Full`.
+`enable_hiz` is for measuring the draw by hand, and no adapter writes it.
 
 `suspend` arms the RTC by writing `0`, then the epoch, to `wakealarm`, and reads it back:
 the kernel takes an epoch at or before its now as a disarm and reports no error, so only
@@ -140,22 +140,23 @@ resets `duration`; a pulse writes `duration`, then `state` 1, then `activate` 1,
 kernel's timer switches the motor off. A stop writes `activate` 0.
 
 `speaker` drives the codec's own class-D through the HiFi DSP, as the ROM's HAL does
-(ADR 0015). At start-up it reads `dsp-init.bin` and `speaker-route.tsv`
-off `system`, opens `hifi_misc`, `controlC0` and `pcmC0D0p`, and resolves every route
-control to its element number and value, an enumerated one by its item's name; a missing
-file, node or control is a `HardwareError` before anything rings. A load reads the
-chosen WAV from `/system/media/audio/alarms`, and a start with none loaded is refused.
-`AlarmSounds` lists that directory's files whose names `SoundName` takes (ADR 0014, D4). It then replays the
+(ADR 0015). At start-up it reads `dsp-init.bin` and `speaker-route.tsv` off `system`,
+opens `hifi_misc`, `controlC0` and `pcmC0D0p`, and resolves every route control to its
+element number and value, an enumerated one by its item's name; a missing file, node or
+control is a `HardwareError` before anything rings. A load reads the chosen WAV from
+`/system/media/audio/alarms`, and a start with none loaded is refused. `AlarmSounds` lists
+that directory's files whose names `SoundName` takes (ADR 0014, D4). It then replays the
 DSP's messages, once. A start within 5 s of the replay waits out the rest: a stream the
 DSP is sent sooner plays at an eighth of its speed, unheard, and its watchdog fires when
-the stream ends (issue 92). Each start writes the
-defaults and then the speaker's controls, less `CLASSD_VOLTAGE_CONFIG`, which refuses its
-value, asks for 16-bit 48 kHz stereo in two periods of 960 frames, checks that the kernel
-kept them, and loops the sound on a thread of its own, preparing again after an underrun.
-Every write is a whole period, the end of the sound running on into its start: a short
-last period leaves the kernel copying into its buffer at an offset it faults on, and the
-phone panics (issue 137). Each period is scaled by the volume's gain as it is written, so a new volume is heard within about 60 ms, the 20 ms period being scaled and the two queued ahead of it. A stop drops the
-stream, which ends the thread's blocked write, frees its parameters, and puts the
+the stream ends (issue 92). Each start writes the defaults and then the speaker's
+controls, less `CLASSD_VOLTAGE_CONFIG`, which refuses its value, asks for 16-bit 48 kHz
+stereo in two periods of 960 frames, checks that the kernel kept them, and loops the sound
+on a thread of its own, preparing again after an underrun. Every write is a whole period,
+the end of the sound running on into its start: a short last period leaves the kernel
+copying into its buffer at an offset it faults on, and the phone panics (issue 137). Each
+period is scaled by the volume's gain as it is written, so a new volume is heard within
+about 60 ms, the 20 ms period being scaled and the two queued ahead of it. A stop drops
+the stream, which ends the thread's blocked write, frees its parameters, and puts the
 speaker's controls back to their defaults.
 
 `indicator` drives `/sys/class/leds/red`, which the PMU blinks with no wake of the AP. At
@@ -171,12 +172,12 @@ own, through the driver's `shutdown`.
 jams the NV channel that every suspend checks, the six partitions found by name and
 mounted with the ROM's options less `context=`, `/vendor/bin/teecd` started and held, `1`
 written to `modem_sysboot_start`, and `balong_power`'s `state` polled for 30 s until it
-reads `MODEM_STATE_READY`. It then sends `AT+CFUN=0` on `/dev/appvcom` and reads `AT+CFUN?`
-back for `+CFUN: 0`, reading each answer to its `OK` or refusal, past the modem's echo and
-queued reports, within 5 s, and tries again for 60 s. `appvcom` is opened blocking and read
-on a thread of its own, since a non-blocking read answers `EPERM`. The first suspend waits for that thread, so the kernel never
-suspends mid-boot. A failure is logged and leaves the alarm working at the higher draw
-(ADR 0012, D3).
+reads `MODEM_STATE_READY`. It then sends `AT+CFUN=0` on `/dev/appvcom` and reads
+`AT+CFUN?` back for `+CFUN: 0`, reading each answer to its `OK` or refusal, past the
+modem's echo and queued reports, within 5 s, and tries again for 60 s. `appvcom` is opened
+blocking and read on a thread of its own, since a non-blocking read answers `EPERM`. The
+first suspend waits for that thread, so the kernel never suspends mid-boot. A failure is
+logged and leaves the alarm working at the higher draw (ADR 0012, D3).
 
 ### The loop, as intended
 
