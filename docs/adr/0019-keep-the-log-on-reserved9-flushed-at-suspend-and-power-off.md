@@ -1,18 +1,15 @@
 # 19. Keep the log on `reserved9`, flushed at each suspend and power-off
 
-- **Status:** Accepted
-- **Date:** 2026-12-13
+- **Status:** Proposed
+- **Date:** 2026-12-21
 - **Issue:** #171
-- **Amends:** ADR 0009, D3
 
 ## Context
 
-ADR 0009, D3 keeps the log in pstore: every `/init` writes its lines to `/dev/kmsg`, and
-ramoops keeps the kernel's log in RAM across a warm reboot. That was built for the debug
-`/init`. The phone now runs `alarmd` every day, and issue 171 asks for a log that is still
-there when something goes wrong, read on the Mac, at a cost the battery does not notice.
-
-pstore does not survive how the phone runs now. The readings:
+Every `/init` writes its lines to `/dev/kmsg`, and ramoops keeps the kernel's log in RAM
+across a warm reboot (ADR 0009, D3). Issue 171 asks for a log of `alarmd`'s runs that is
+still there when something goes wrong, read on the Mac, at a cost the battery does not
+notice. pstore does not survive how the phone runs. The readings:
 
 - **A cold boot empties pstore**, and ADR 0010, D2 powers the phone off after every use
   and switches it on cold (*the power-on alarm*, `reboot_reason=AP_S_COLDBOOT`).
@@ -27,8 +24,8 @@ pstore does not survive how the phone runs now. The readings:
   saved` lines of issues 118 onward were read that way.
 - **The release image has no link** (ADR 0009, D6). The log is read from TWRP.
 
-The stock kernel's configuration, read from `~/Local/p20-backups/kernel-mmcblk0p31-stock.img`'s
-`IKCFG` on 2026-12-13:
+The stock kernel's configuration, read on 2026-12-13 from the `IKCFG` of
+`~/Local/p20-backups/kernel-mmcblk0p31-stock.img`:
 
 | Option | Value |
 |---|---|
@@ -51,7 +48,7 @@ zero under the ROM. `reserved4` holds the settings and `reserved5` is their fall
 | 1. Which ends of a run must the log cover? | Every one but a hang while awake: D1's table |
 | 2. Where does it persist? | A ring of records on `reserved9`, written by `alarmd` alone: D2, D3 |
 | 3. What does it cost in energy? | Under 3 mAh a day at the worst, about 0.3 expected: D4 |
-| 4. What does it cost in wear? | About 2 MiB a day; the ring lasts about a week: D4 |
+| 4. What does it cost in wear? | About 4 MiB a day; the ring wraps in about three days: D4 |
 | 5. How is it read on the Mac? | From TWRP, by a host script that decodes the ring: D5 |
 | 6. What must it never hold, or go? | The kernel log carries the phone's serial: D6 |
 
@@ -100,9 +97,10 @@ The rest of its last block is zero. A boot finds where to write by walking the r
 from block 0 by their lengths and taking the valid one with the highest sequence; a
 record that is not valid ends the walk, and the blocks after it are scanned for the next
 magic. The first valid record older than the newest found so far ends the scan: past the
-head lies only the lap before. An all-zero partition is empty, a known state. The encoding, the CRC and the walk
-are in `alarm-core`, tested on the host with fakes (architecture rule 1); the adapter only
-reads and writes blocks, and calls `fsync` after each record.
+head lies only the lap before. An all-zero partition is empty, a known state. The
+encoding, the CRC and the walk are in `alarm-core`, tested on the host with fakes
+(architecture rule 1); the adapter only reads and writes blocks, and calls `fsync` after
+each record.
 
 A record torn by a power cut fails its CRC and is skipped. The records before it are
 whole, since nothing is rewritten in place.
@@ -111,9 +109,9 @@ whole, since nothing is rewritten in place.
 
 1. **At boot**, after the clock is read: a boot record, holding `reboot_reason` and
    `normal_reset_type` from `/proc/cmdline` and nothing else from it. Then `alarmd` mounts
-   `pstore` on `/sys/fs/pstore`; if it holds a file, a pstore record holds every file, each
-   under its name and size, and each file is removed once the record reads back, so the
-   next warm boot does not copy it again.
+   `pstore` on `/sys/fs/pstore`; if it holds a file, a pstore record holds every file,
+   each under its name and size, and each file is removed once the record reads back, so
+   the next warm boot does not copy it again.
 2. **Before every suspend and every power-off**, and before the reboot into TWRP: a record
    of the kernel's log since the last one. `alarmd` reads `/dev/kmsg` without blocking to
    its end and keeps the sequence number of the last line it wrote, in memory; at boot it
@@ -132,19 +130,15 @@ after boot.
 
 **Energy.** A record is written while the phone is already awake, before a suspend or a
 power-off it was going to do anyway. A run's kernel log between two suspends is a few
-KiB; the first after a boot is the largest. The ROM's whole boot to a panic held
-202750 bytes of `console-ramoops-0` (*a panic after boot*). **That a boot under `alarmd`
-logs no more than that to its first suspend is assumed**; the first follow-up reads it.
-It did not hold: issue 178 read 401898 bytes.
-Even if every write took a full second at the lit panel's 336 mA, about 30 a day would
-cost 2.8 mAh, 0.12 % of the 2283 mAh battery. **That a write of 200 KiB with its `fsync`
-takes well under 100 ms is assumed**, and read with the first follow-up; at that it is
-under 0.3 mAh a day. Issue 178 read about 35 ms for 392 KiB with its `sync`.
+KiB; the first after a boot is the largest: issue 178 read 401898 bytes. Even if every
+write took a full second at the lit panel's 336 mA, about 30 a day would cost 2.8 mAh,
+0.12 % of the 2283 mAh battery. Issue 178 read about 35 ms for a write of 392 KiB with
+its `sync`, so it is under 0.3 mAh a day.
 
-**Wear.** About ten boots a day under ADR 0010 at 400 KiB, as issue 178 read, and about
-30 suspends at a few KiB, write about 4 MiB a day, so the ring wraps in about three days. A pstore record of a
+**Wear.** About ten boots a day under ADR 0010 at 400 KiB, and about 30 suspends at a few
+KiB, write about 4 MiB a day, so the ring wraps in about three days. A pstore record of a
 panic is up to about 1.2 MiB, all its files together. The eMMC's own wear levelling
-spreads the writes over the device, as ADR 0011 assumes for `reserved4`; 2 MiB a day is
+spreads the writes over the device, as ADR 0011 assumes for `reserved4`; 4 MiB a day is
 far below any eMMC's endurance.
 
 ### D5. The log is read from TWRP, and decoded by a host script
@@ -169,13 +163,13 @@ The kernel prints its whole command line at boot, and that carries
 `androidboot.serialno`; the log also holds the alarms' times and the battery's state. A
 ring read off the phone is a partition dump under `docs/SECURITY.md`, *What must never be
 published*: it lives under `~/Local/p20-backups/` or under `logs/` at the root, which
-`.gitignore` gains with the script, and is never committed, pasted into an issue or attached to one. A line quoted anywhere
-carries no serial. The boot record stores no field of
+`.gitignore` lists, and is never committed, pasted into an issue or attached to one. A
+line quoted anywhere carries no serial. The boot record stores no field of
 `/proc/cmdline` but the two reasons.
 
 ## Rejected alternatives
 
-**pstore alone, as now.** It needs nothing new, but ADR 0010's power-off and every forced
+**pstore alone.** It needs nothing new, but ADR 0010's power-off and every forced
 restart empty it, so the log is gone exactly when a morning went wrong. *Reopens if* the
 phone stops powering off between uses and a forced restart is found to keep pstore.
 
@@ -202,15 +196,15 @@ journal and an `fsck` `alarmd` does not have, as ADR 0011 found for the settings
 
 **`reserved2`, `reserved3`, or `reserved5`.** `reserved2` is 46 MiB, more than a ring
 needs, and the partition ADR 0014 names for a filesystem of ours should one be wanted.
-`reserved3`'s 4 MiB lasts two days at D4's rate. `reserved5` is the settings' fallback.
+`reserved3`'s 4 MiB lasts one day at D4's rate. `reserved5` is the settings' fallback.
 *Reopens if* `reserved9` is found to be written by something other than us.
 
 **Huawei's `dfx`.** It already keeps a panic in `/init`, but the kernel's black box owns
 it, and ADR 0009, D3 keeps it read-only. *Reopens* never.
 
 **Compressing the records.** A zlib stream would hold about five times the log, but needs
-a crate on the phone (kit ADR 0009) for a ring that already lasts about a week. *Reopens
-if* the ring wraps in under three days.
+a crate on the phone (kit ADR 0009) for a ring that holds about three days. *Reopens if*
+a run is found overwritten before its log was read.
 
 **Reading the log over USB in the release image.** It would skip TWRP, but ADR 0009, D6
 opens no link in a release. *Reopens if* a release lifeline is decided.
@@ -221,12 +215,10 @@ crash goes unnoticed until its record has been overwritten.
 
 ## Consequences
 
-- **ADR 0009, D3's table gains `reserved9`** for a power-off, a forced restart and a
-  panic in `alarmd`; its hang row stands for a hang with the panel lit.
-- **Follow-ups under issue 171:** the ring's codec and walk in `alarm-core`, with the
-  `PARTNAME` adapter for `reserved9`; `alarmd` writing D3's records, with the panic hook;
-  and `scripts/phone_log.py` with its fixture and a `logs/` entry in `.gitignore`.
-- **`docs/ARCHITECTURE.md`, *Debugging without a console*,** and the `docs/manual-steps/`
-  page for reading the phone gain the ring and the script when the follow-ups land.
+- **ADR 0009, D3's table names `reserved9`** for a power-off, a forced restart and a
+  panic in `alarmd`.
+- **A fault is fetched within about three days**, before the ring wraps past it.
+- **`alarmd` writes `reserved9` while it runs**, beside the settings on `reserved4` and
+  the modem's partitions (ADR 0011; ADR 0012, D3).
 - **The first watchdog reset or kernel panic the ring holds** is read against D1's
   assumption and recorded in its issue.
