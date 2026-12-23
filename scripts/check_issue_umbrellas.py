@@ -11,7 +11,7 @@ from typing import Final
 
 ADRS: Final = Path("docs/adr")
 ADR_FILE: Final = re.compile(r"^(\d{4})-.+\.md$")
-HEADER_ISSUE: Final = re.compile(r"^-\s+\*\*Issue:\*\*\s+#(\d+)\s*$", re.MULTILINE)
+HEADER_ISSUE: Final = re.compile(r"^-\s+\*\*Issue:\*\*\s+#(\d+)\b", re.MULTILINE)
 MENTION: Final = re.compile(r"\bADR[ /_-]?(\d{4})\b|docs/adr/(\d{4})\b", re.IGNORECASE)
 ORIGINAL: Final = re.compile(r"^##\s+Original request\s*$", re.MULTILINE)
 SECTION: Final = re.compile(r"^##\s+", re.MULTILINE)

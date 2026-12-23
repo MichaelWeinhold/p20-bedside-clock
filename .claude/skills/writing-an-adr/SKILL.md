@@ -12,10 +12,11 @@ only on the operator's word, and sets the status that word names, and no other.
 ## Writing a new ADR
 
 1. **Take the next free number**: the highest `NNNN` in `docs/adr/`, plus one.
-2. **Copy the template**, then fill it in place:
+2. **Copy the template from `docs/agent-kit/adr/`**, or from `docs/adr/` in the kit
+   itself, then fill it in place:
 
    ```bash
-   cp docs/adr/template.md docs/adr/<NNNN>-<the-title-in-kebab-case>.md
+   cp docs/agent-kit/adr/template.md docs/adr/<NNNN>-<the-title-in-kebab-case>.md
    ```
 
 3. **Title**: `# <N>. <the decision, as a statement>`, with `N` unpadded.

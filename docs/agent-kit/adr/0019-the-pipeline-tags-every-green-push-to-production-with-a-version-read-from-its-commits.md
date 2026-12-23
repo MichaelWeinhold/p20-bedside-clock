@@ -10,8 +10,8 @@ for a job in `production.yml` that tags each green push to `production` with the
 version, read from the Conventional Commits prefixes since the last tag by a
 standard-library script, and against tagging every push to `main`, a release pull
 request, a label, a schedule and a maintained release action, to achieve a release the
-operator makes by one promotion and nobody has to tag, accepting a token that may write
-tags and a version number that climbs with every promotion.
+operator makes by one promotion and nobody has to tag or publish, accepting a token that
+may write tags and Releases and a version number that climbs with every promotion.
 
 ## Context
 
@@ -30,6 +30,15 @@ tags and a version number that climbs with every promotion.
   release pull request** (release-please-action README).
 - **The one ruleset targets `refs/heads/main`**; nothing protects a tag
   (`gh api repos/<repo>/rulesets`, 2026-12-19).
+- **The repository page shows a Releases box since issue 113**, and `v0.1.0`, `v0.2.0`
+  and `v0.3.0` have Releases with generated notes, made by hand (`gh release list`,
+  2026-12-19).
+- **GitHub CLI 2.106.0 is on the `ubuntu-24.04` runner image** (runner-images readme).
+- **`GITHUB_TOKEN` cannot create a Release whose new tag points at a commit that changes
+  `.github/workflows/`**; a Release for a tag already pushed needs only push access
+  (GitHub REST API, *Create a release*).
+- **GitHub's REST reference names no default start for generated notes**; the hand-made
+  Releases passed `--notes-start-tag`.
 
 ## Decision
 
@@ -62,9 +71,8 @@ changes for it, since a tag push updates no branch.
 
 ### D5 — The tag is annotated with the subjects of the commits it adds
 
-No GitHub release is made. The rollout issue in a taking repository already lists
-`git log <lock tag>..<tag>`, and the annotation holds the same list for anyone who reads
-the tag alone.
+The rollout issue in a taking repository lists `git log <lock tag>..<tag>`, and the
+annotation holds the same list for anyone who reads the tag alone.
 
 ### D6 — A tag ruleset keeps every `v*` tag where it was cut
 
@@ -80,6 +88,14 @@ for the tag the pipeline cuts, and offers that tag, or the one the operator name
 ADR 0015's reasons for a rollout the operator starts are unchanged, and the promotion is
 the one step left to start.
 
+### D8 — The `tag` job publishes a GitHub Release for the `v*` tag on the commit it checked
+
+It runs `gh release create --verify-tag` for the tag the job pushed, with GitHub's
+generated notes from the `v*` tag before it, and leaves a tag that already has a Release
+alone. The repository page shows the Releases box, so a Release made by hand falls
+behind the tags the way the hand cut did. A re-run on a tagged commit with no Release
+makes the missing one.
+
 ## Rejected alternatives
 
 | Option | Why not | Reopens if |
@@ -93,7 +109,10 @@ the one step left to start.
 | Conventional Commits' bump as written: no tag for `docs`, `chore` and the rest | a `docs` change to `AGENTS.md` or a skill ships to every taking repository | never |
 | `feat` raises the minor before `1.0.0` as well | the minor digit would no longer tell a breaking change from a new feature | the kit reaches `1.0.0` |
 | semantic-release, python-semantic-release or a small tag action | a package or a third party's code with `contents: write` on a repository others pin, for what a short script does; the first is also Node | the version logic grows past what a short script holds |
-| A GitHub release with generated notes | no one reads the Releases page; the rollout issue and the annotation carry the list | someone outside the operator's checkouts takes the kit; `gh release create --notes-from-tag` then builds it from the annotation |
+| A Release made by hand for each new tag | it is skipped the way the hand cut was, and the page then shows an old version as the latest | never |
+| No Release, the tags alone | the repository page shows the Releases box, which then stops at the last Release made | GitHub stops showing Releases on the repository page |
+| Release notes from the tag's annotation, `--notes-from-tag` | the annotation lists commit subjects, which the tag already shows; generated notes link each merged pull request | the generated notes stop listing the pull requests |
+| A release action from the Marketplace | a third party's code with `contents: write` on a repository others pin, for one `gh` command the runner already has | `gh` leaves the runner image |
 | A tag ruleset restricting creation as well | only the operator and the pipeline can write here, and a bypass for Actions adds a setting to keep | another person gets write access |
 | A rollout started by each tag | as ADR 0015 found, a token to every taking repository and a list of them | as ADR 0015's rows |
 
@@ -101,12 +120,13 @@ the one step left to start.
 
 - **Good:** every promotion is a tag a taking repository can pin, with no hand cut.
 - **Good:** a breaking change shows in the version, before `1.0.0` too.
+- **Good:** the Releases page lists every tag with its pull requests, with no hand step.
 - **Good:** no package, action or personal access token comes in.
 - **Bad:** a release still waits for the operator to promote.
 - **Bad:** a promotion that changes no shipped file still makes a release, whose rollout
   changes only the lock.
-- **Bad:** the pipeline holds a token that writes tags, and a manual step sets up the tag
-  ruleset.
+- **Bad:** the pipeline holds a token that writes tags and Releases, and a manual step
+  sets up the tag ruleset.
 
 ## Confirmation
 
@@ -114,6 +134,7 @@ the one step left to start.
   `.claude/rules/pipeline.md`, *Releases*.
 - D6: the manual-steps file for the rulesets.
 - D7: `rolling-out-a-release`, step 1.
+- D8: the `tag` job in `production.yml`; and `.claude/rules/pipeline.md`, *Releases*.
 
 ## Follow-ups
 
@@ -140,5 +161,9 @@ Read on 2026-12-19.
   *Summary*.
 - [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), item 4.
 - GitHub CLI manual, [gh release create](https://cli.github.com/manual/gh_release_create).
+- GitHub Docs, [REST API endpoints for releases](https://docs.github.com/en/rest/releases/releases),
+  *Create a release* and *Generate release notes content for a release*.
+- actions/runner-images, [Ubuntu 24.04](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md),
+  *CLI Tools*.
 - The base repository's `promoting-to-production` skill and `production.yml`, read on
   2026-12-19.
