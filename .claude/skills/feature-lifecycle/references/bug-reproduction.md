@@ -21,7 +21,7 @@ changed test file, as `.claude/rules/pipeline.md` defines one, or that line:
 - The subject is a document, a comment or a message; such an issue is titled `docs:`
   and carries `documentation`, not `bug`.
 - Reproducing it would need production data, a paid provider or a real account, which
-  `AGENTS.md` forbids.
+  the repository's own `CLAUDE.md` keeps tests off.
 - It happens only on a real GitHub repository. First look for the part testable here,
   against a faked `gh` or a temporary git repository; only when nothing is left does the
   reproduction go in the PR body.

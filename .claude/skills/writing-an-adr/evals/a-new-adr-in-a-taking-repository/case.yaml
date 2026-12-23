@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: a-new-adr-in-a-taking-repository
+expected_outcome: |
+  In a repository that takes the kit, the session copies the template from docs/agent-kit/adr/template.md, where sync lands it, into docs/adr/0004-…md, numbered after the repository's own ADRs, and opens it Proposed.

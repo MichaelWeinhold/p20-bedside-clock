@@ -32,7 +32,7 @@ call rather than copy. Every repository has at least these two:
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `pr.yml` | PR into `main` | The checks. This is the green light on a PR. |
-| `main.yml` | push to `main` | The checks. **It publishes nothing.** |
+| `main.yml` | push to `main` | The checks. **It deploys only what a rule of this repository's own names**, and publishes nothing else. |
 
 **Adding a check means editing `checks.yml` and the `## Tooling` block in `CLAUDE.md`, in
 the same commit.** `checks.yml` and its two entry points stay each repository's own.
@@ -72,12 +72,13 @@ Two kinds of check stay out of the `check` job:
 
 A release of the kit is a tag on `production`, which takes `main` by a merge-commit pull
 request on the operator's word; the kit's `production.yml` then cuts the tag.
-→ kit ADR 0008, D2; kit ADR 0019. A repository that deploys from a branch of its own
-states how in a rule of its own.
+→ kit ADR 0008, D2; kit ADR 0019. A repository that deploys, from `main.yml` or from a
+branch of its own, states how in a rule of its own.
 
 In the kit, `pr.yml` also gates a pull request into `production`, and `production.yml`
 checks each push to it. **Grant `contents: write` to its `tag` job alone**, which runs
-`scripts/tag_release.py` after the checks. → kit ADR 0019, D1–D5.
+`scripts/tag_release.py` after the checks and then publishes a GitHub Release for the
+tag. → kit ADR 0019, D1–D5, D8.
 
 The operator then offers it from the kit by its `rolling-out-a-release` skill. A
 repository that takes the kit receives it as one issue and one pull request, judged by its

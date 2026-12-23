@@ -1,7 +1,7 @@
 # 5. The local checks and the CI `check` job are one list
 
 - **Status:** Accepted
-- **Date:** 2026-12-14
+- **Date:** 2026-12-22
 
 In the context of sessions that push without a person watching the pipeline, facing a CI
 that discovers what a session never ran, we decided for one list of checks run locally
@@ -53,4 +53,4 @@ from a locked sync, with no token to spend.
 ## Confirmation
 
 - D1: `scripts/check_instructions.py`, and `.claude/hooks/pre_push_checks.py`.
-- D2, D3: `.claude/rules/pipeline.md`, *One file, two entry points*.
+- D2, D3: `.claude/rules/pipeline.md`, *One file, its entry points*.

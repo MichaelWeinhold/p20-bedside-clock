@@ -25,6 +25,9 @@ Where a rule goes is `AGENTS.md`, *Where a new rule goes*. This file is how it i
   `.env` untracked; `checks / secrets` fails the build on one." → kit ADR 0018, D4.
 - **State a rule as it stands, and cite the issue or ADR behind it by number**, rather
   than tell an incident, a dated reading or what was "originally".
+- **Give a skill a `## Gotchas` section, its last, only for a mistake an agent made with
+  it that no step of the skill answers.** Word each gotcha as a rule, and cite the issue,
+  pull request or eval case that found it.
 - **Say only what nothing already loaded says**: leave out what the code, a sibling file,
   the skill's own `description` or the client already says.
 - **Write plain imperatives**, bold where a rule must not be missed, and never "CRITICAL"
