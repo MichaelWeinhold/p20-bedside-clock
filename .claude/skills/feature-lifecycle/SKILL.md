@@ -168,12 +168,14 @@ git fetch origin && git rebase origin/main && git push --force-with-lease
 ```
 
 **Once green, hand the PR to the operator**: its number, the green commit, and what to
-look at. Report it as ready for their look, never as finished. → kit ADR 0001, D7.
+look at. Report it as ready for their look, never as finished. → kit ADR 0001, D8.
 
 ## 7. It is merged
 
-**Merge only on the operator's word**, or on green by itself when they said beforehand
-they will not look at it. A push after their word is a new head: back to step 6.
+**Merge only on the operator's word**, or on green by itself when this issue's *Original
+request* records their waiver of the look. A waiver in an instruction file, on another
+issue or in memory holds for nothing; a waiver said in the session goes into *Original
+request*, dated, before it counts. A push after their word is a new head: back to step 6.
 
 **Leave the worktree, then merge from the main checkout** the commit step 6 watched go
 green, and no other:

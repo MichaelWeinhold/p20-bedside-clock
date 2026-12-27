@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-from agent_kit import LOCK, MANIFEST, ProblemError, payload, read_lock
+from agent_kit import LOCK, MANIFEST, ProblemError, Source, module_files, payload, read_lock
 from kit_settings import PROJECT, TABLE, SettingsError, settings
 
 LIMIT = 200
@@ -63,6 +63,11 @@ INLINE_CODE = re.compile(r"`[^`\n]*`")
 PROHIBITION = re.compile(r"(never|no|do not|don['\u2019]t)\b", re.IGNORECASE)
 EVALS = "evals"
 KIT_ADRS = PurePosixPath("docs/agent-kit/adr")
+SKILL_FILE = "SKILL.md"
+SKILL_DESTINATION = PurePosixPath(SKILLS.as_posix())
+RULE_DESTINATION = PurePosixPath(RULES.as_posix())
+STACK_GLOB = re.compile(r"\*\*/(?!\*+$)[^/]+")
+STACK_EXAMPLES = "'**/*.tsx' or '**/firebase.json'"
 
 
 def frontmatter(text: str) -> str | None:
@@ -255,6 +260,13 @@ def gauge(root: Path) -> list[str]:
     reported.append(
         f"on-demand total {total}/{ON_DEMAND_LIMIT} ({headroom(total, ON_DEMAND_LIMIT)})"
     )
+    try:
+        modular = module_on_demand(module_texts(root))
+    except ProblemError:
+        modular = []
+    reported += [
+        f"{name} {count}/{limit} ({headroom(count, limit)})" for name, count, limit in modular
+    ]
     return reported + manual_steps_gauge(root)
 
 
@@ -321,13 +333,20 @@ def combined_problems(root: Path) -> list[str]:
     ]
 
 
-def on_demand_problems(root: Path) -> list[str]:
-    loaded = on_demand(root)
-    found = [
-        f"{path.relative_to(root).as_posix()} is {count} lines and the limit is {limit}. "
+def over_limit(name: str, count: int, limit: int) -> list[str]:
+    if count <= limit:
+        return []
+    return [
+        f"{name} is {count} lines and the limit is {limit}. "
         "Split the procedure or move its rationale into an ADR. → kit ADR 0004, D5."
-        for path, count, limit in loaded
-        if count > limit
+    ]
+
+
+def on_demand_problems(root: Path) -> list[str]:
+    found = [
+        problem
+        for path, count, limit in on_demand(root)
+        for problem in over_limit(path.relative_to(root).as_posix(), count, limit)
     ]
     total = sum(count for _, count, _ in own_on_demand(root))
     if total > ON_DEMAND_LIMIT:
@@ -339,17 +358,21 @@ def on_demand_problems(root: Path) -> list[str]:
     return found
 
 
+def width_of(name: str, text: str) -> list[str]:
+    return [
+        f"{name}:{number} is {len(line)} characters of prose and the limit is "
+        f"{PROSE_WIDTH}. Rewrap it; fenced code and tables are exempt. → kit ADR 0004, D5."
+        for number, line in prose_lines(text)
+        if len(line) > PROSE_WIDTH
+    ]
+
+
 def width_problems(root: Path) -> list[str]:
-    found: list[str] = []
-    for path in instruction_files(root):
-        name = path.relative_to(root).as_posix()
-        found += [
-            f"{name}:{number} is {len(line)} characters of prose and the limit is "
-            f"{PROSE_WIDTH}. Rewrap it; fenced code and tables are exempt. → kit ADR 0004, D5."
-            for number, line in prose_lines(path.read_text(encoding="utf-8"))
-            if len(line) > PROSE_WIDTH
-        ]
-    return found
+    return [
+        problem
+        for path in instruction_files(root)
+        for problem in width_of(path.relative_to(root).as_posix(), path.read_text(encoding="utf-8"))
+    ]
 
 
 def wording_files(root: Path) -> list[Path]:
@@ -382,21 +405,29 @@ def readable_prose(text: str) -> str:
     return "\n".join(kept)
 
 
-def wording_problems(root: Path) -> list[str]:
+def wording_of(name: str, text: str) -> list[str]:
     found: list[str] = []
-    for path in wording_files(root):
-        name = path.relative_to(root).as_posix()
-        prose = readable_prose(path.read_text(encoding="utf-8"))
-        for span in BOLD.finditer(prose):
-            opener = PROHIBITION.match(span.group(1))
-            if opener is None:
-                continue
-            number = prose.count("\n", 0, span.start()) + 1
-            found.append(
-                f"{name}:{number} opens a bold rule with '{opener.group(1)}'. Open it with "
-                "what to do, and name what it forbids after it. → kit ADR 0018, D1 and D5."
-            )
+    prose = readable_prose(text)
+    for span in BOLD.finditer(prose):
+        opener = PROHIBITION.match(span.group(1))
+        if opener is None:
+            continue
+        number = prose.count("\n", 0, span.start()) + 1
+        found.append(
+            f"{name}:{number} opens a bold rule with '{opener.group(1)}'. Open it with "
+            "what to do, and name what it forbids after it. → kit ADR 0018, D1 and D5."
+        )
     return found
+
+
+def wording_problems(root: Path) -> list[str]:
+    return [
+        problem
+        for path in wording_files(root)
+        for problem in wording_of(
+            path.relative_to(root).as_posix(), path.read_text(encoding="utf-8")
+        )
+    ]
 
 
 def manual_steps_problems(root: Path) -> list[str]:
@@ -587,26 +618,100 @@ def skill_problems(root: Path) -> list[str]:
     directory = root / SKILLS
     if not directory.is_dir():
         return [f"{SKILLS} is missing, and AGENTS.md names the procedures that live there"]
+    return [
+        problem
+        for skill in skill_files(root)
+        for problem in skill_text_problems(
+            skill.relative_to(root).as_posix(), skill.read_text(encoding="utf-8"), skill.parent.name
+        )
+    ]
+
+
+def skill_text_problems(name: str, text: str, directory: str) -> list[str]:
+    block = frontmatter(text)
+    if block is None:
+        return [f"{name} has no frontmatter, so the client cannot list it"]
     found: list[str] = []
-    for skill in skill_files(root):
-        name = skill.relative_to(root)
-        block = frontmatter(skill.read_text(encoding="utf-8"))
-        if block is None:
-            found.append(f"{name} has no frontmatter, so the client cannot list it")
-            continue
-        declared = NAME_KEY.search(block)
-        if declared is None or declared.group(1) != skill.parent.name:
-            stated = "nothing" if declared is None else repr(declared.group(1))
-            found.append(
-                f"{name} declares name: {stated} and sits in {skill.parent.name}/. "
-                "A skill is invoked by its directory, so the two must agree."
-            )
-        description = DESCRIPTION_KEY.search(block)
-        if description is None or not description.group(1):
-            found.append(
-                f"{name} has no description:, which is the line the client reads to decide "
-                "whether to load the skill at all."
-            )
+    declared = NAME_KEY.search(block)
+    if declared is None or declared.group(1) != directory:
+        stated = "nothing" if declared is None else repr(declared.group(1))
+        found.append(
+            f"{name} declares name: {stated} and sits in {directory}/. "
+            "A skill is invoked by its directory, so the two must agree."
+        )
+    description = DESCRIPTION_KEY.search(block)
+    if description is None or not description.group(1):
+        found.append(
+            f"{name} has no description:, which is the line the client reads to decide "
+            "whether to load the skill at all."
+        )
+    return found
+
+
+def module_texts(root: Path) -> list[tuple[str, str, PurePosixPath]]:
+    if not (root / MANIFEST).is_file():
+        return []
+    return [
+        (file.source.as_posix(), (root / file.source).read_text(encoding="utf-8"), file.destination)
+        for file in module_files(Source(root))
+        if file.destination.suffix == ".md"
+        and EVALS not in file.destination.parts
+        and (
+            file.destination.is_relative_to(SKILL_DESTINATION)
+            or file.destination.is_relative_to(RULE_DESTINATION)
+        )
+    ]
+
+
+def is_skill(destination: PurePosixPath) -> bool:
+    return destination.name == SKILL_FILE and destination.parent.parent == SKILL_DESTINATION
+
+
+def module_on_demand(texts: list[tuple[str, str, PurePosixPath]]) -> list[tuple[str, int, int]]:
+    found: list[tuple[str, int, int]] = []
+    for name, text, destination in texts:
+        if is_skill(destination):
+            found.append((name, len(text[body_start(text) :].splitlines()), SKILL_LIMIT))
+        elif destination.is_relative_to(RULE_DESTINATION):
+            found.append((name, len(text.splitlines()), RULE_LIMIT))
+    return found
+
+
+def module_scope_problems(name: str, text: str) -> list[str]:
+    patterns = globs(text) if is_path_scoped(text) else []
+    if not patterns:
+        return [
+            f"{name} is a module's rule with no glob under paths:. A module's rule loads only "
+            f"where its stack's files are, by globs such as {STACK_EXAMPLES}. "
+            "→ kit ADR 0022, D6."
+        ]
+    return [
+        f"{name} is scoped to {pattern!r}, which names a layout or matches every file. A "
+        f"module's rule globs by its stack's extension or file name anywhere, such as "
+        f"{STACK_EXAMPLES}. → kit ADR 0022, D6."
+        for pattern in patterns
+        if STACK_GLOB.fullmatch(pattern) is None
+    ]
+
+
+def module_problems(root: Path) -> list[str]:
+    try:
+        texts = module_texts(root)
+    except ProblemError as error:
+        return [str(error)]
+    found = [
+        problem
+        for name, count, limit in module_on_demand(texts)
+        for problem in over_limit(name, count, limit)
+    ]
+    for name, text, destination in texts:
+        if is_skill(destination):
+            found += skill_text_problems(name, text, destination.parent.name)
+            found += width_of(name, text)
+        elif destination.is_relative_to(RULE_DESTINATION):
+            found += module_scope_problems(name, text)
+            found += width_of(name, text)
+        found += wording_of(name, text)
     return found
 
 
@@ -614,7 +719,7 @@ def citation_problems(root: Path) -> list[str]:
     if not (root / MANIFEST).is_file():
         return []
     try:
-        shipped = payload(root).files
+        shipped = [*payload(Source(root)).files, *module_files(Source(root))]
     except ProblemError as error:
         return [str(error)]
     found: list[str] = []
@@ -651,6 +756,7 @@ def problems(root: Path) -> list[str]:
         + gate_problems(root)
         + glob_problems(root)
         + skill_problems(root)
+        + module_problems(root)
         + citation_problems(root)
     )
 

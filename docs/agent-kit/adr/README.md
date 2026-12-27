@@ -24,3 +24,7 @@ This file is generated from the ADRs beside it. Change an ADR, then run
 | [0017](0017-a-python-suite-runs-in-random-order-and-a-red-is-replayed-by-its-seed.md) | A Python suite runs in random order, and a red is replayed by its seed | Accepted |
 | [0018](0018-an-instruction-file-states-each-rule-as-a-positive-directive.md) | An instruction file states each rule as a positive directive | Accepted |
 | [0019](0019-the-pipeline-tags-every-green-push-to-production-with-a-version-read-from-its-commits.md) | The pipeline tags every green push to `production` with a version read from its commits | Accepted |
+| [0020](0020-the-prompt-audit-and-the-token-usage-measure-stay-with-the-repository-that-wrote-them.md) | The prompt audit and the token-usage measure stay with the repository that wrote them | Accepted |
+| [0021](0021-a-taking-repository-may-gate-main-by-a-local-merge-gate-whose-status-the-ruleset-requires.md) | A taking repository may gate `main` by a local merge gate whose status the ruleset requires | Accepted |
+| [0022](0022-the-kit-ships-a-core-to-every-repository-and-modules-each-repository-enables-by-an-agent-first-cli.md) | The kit ships a core to every repository, and modules each repository enables by an agent-first CLI | Accepted |
+| [0023](0023-an-agent-acts-only-on-issues-and-pull-requests-the-operators-account-or-dependabot-wrote.md) | An agent acts only on issues and pull requests the operator's account or Dependabot wrote | Accepted |

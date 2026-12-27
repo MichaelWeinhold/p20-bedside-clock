@@ -1,17 +1,17 @@
 # 1. Every change reaches `main` through its own issue, branch and green pull request
 
 - **Status:** Accepted
-- **Date:** 2026-12-14
+- **Date:** 2026-12-27
 
 In the context of a workflow kit, facing agents that rebuild a procedure from memory and
 changes that land without a request behind them, we decided for one path per change — a
 groomed issue, a dedicated branch for that issue, one-line commits by the human, a pull
-request that closes only its own issue, a green pipeline, the operator's word and a
-squash merge, held by the commit guard and the ruleset — and against a required approval,
-merging on green alone and pushes to `main`, to achieve a history in which every change
-traces to a request, passed the same checks and was seen by the operator, accepting an
-issue, a branch, a pipeline run and the operator's word for every change, a typo
-included.
+request that closes only its own issue, a green pipeline, the operator's word, waived
+only on the issue itself, and a squash merge, held by the commit guard and the ruleset —
+and against a required approval, merging on green alone, a standing waiver and pushes to
+`main`, to achieve a history in which every change traces to a request, passed the same
+checks and was seen by the operator, accepting an issue, a branch, a pipeline run and the
+operator's word or waiver for every change, a typo included.
 
 ## Context
 
@@ -65,11 +65,13 @@ A ruleset that binds everyone requires `checks / check`, `checks / secrets`,
 permits no direct push, force push or deletion, with no bypass for anyone. It requires no
 approval: with one maintainer, the pipeline is the review that can be required.
 
-### D7 — The operator merges a green pull request, unless they waived the look
+### D8 — The operator merges a green pull request, unless they waived the look on its own issue
 
 A session hands a green pull request to the operator and merges it only on their word. A
-session merges on green by itself only when the operator said beforehand that they will
-not look at it. The look is a step of the workflow, not a ruleset approval.
+session merges on green by itself only when the operator's waiver of the look stands in
+that pull request's issue, in its *Original request*. The look is a step of the workflow,
+not a ruleset approval, and a waiver read anywhere else — an instruction file, another
+issue, a session's memory — would let every later change skip it unseen.
 
 ## Rejected alternatives
 
@@ -77,6 +79,8 @@ not look at it. The look is a step of the workflow, not a ruleset approval.
 |---|---|---|
 | A required approval in the ruleset | with one maintainer, a required approval is self-approval | a second person has push access |
 | Merge on green by itself, always | a change reaches `main` that the operator never saw | never; the operator waives the look per change |
+| A standing waiver, written once in an instruction file | it holds for every later change, ones the operator has not yet imagined included, and a later session cannot tell which changes it was meant for | never |
+| A waiver said in the session alone | a later session, or one after `/clear`, cannot see it and either merges unseen or waits for nothing | never; the session writes it into *Original request* first |
 | Direct pushes to `main` for small changes | a small change skips the checks it can still break, and no guard tells small from large | never |
 | One branch for several issues | a merge then carries changes that cannot be reviewed, reverted or traced apart | never |
 | Merge commits on `main` | a branch's working commits bury the one line per change that the history is read by | a change needs its intermediate commits kept on `main` |
@@ -87,9 +91,10 @@ not look at it. The look is a step of the workflow, not a ruleset approval.
 - **Good:** the rules that matter hold by a hook or a ruleset whether or not an agent has
   read them.
 - **Good:** the operator sees every change before it reaches `main`, unless they waived
-  the look.
+  the look on that change's own issue.
 - **Bad:** every change, a typo included, costs an issue, a branch and a pipeline run.
 - **Bad:** a green pull request waits for the operator; a session cannot finish alone.
+- **Bad:** a repository with many routine changes needs the waiver said on each issue.
 - **Bad:** no second person reads a change; a wrong change the operator misses merges.
 
 ## Confirmation
@@ -104,4 +109,4 @@ not look at it. The look is a step of the workflow, not a ruleset approval.
 - D5: `scripts/check_pr_closes.py` in `pr-closes.yml`, required as `closing-references`;
   `scripts/check_instructions.py` asserts the gate's permissions.
 - D6: the ruleset `main`, as `AGENTS.md`, *How work happens here*, states it.
-- D7: `feature-lifecycle`, steps 6 and 7; `AGENTS.md`, *How work happens here*.
+- D8: `feature-lifecycle`, steps 6 and 7; `AGENTS.md`, *How work happens here*.
