@@ -1,7 +1,7 @@
 # 2. A repository takes the kit as a pinned copy, and a check fails on drift
 
 - **Status:** Accepted
-- **Date:** 2026-12-16
+- **Date:** 2026-12-27
 - **Issue:** #1
 
 In the context of several repositories that run one agent workflow, facing copies of it
@@ -31,9 +31,10 @@ rules that only Claude Code loads.
 ### D1 — A manifest names the shared files, and the kit's own copies are the payload
 
 `agent-kit.toml` lists each shared path and where it lands in a taking repository;
-anything not listed stays here. This repository is worked by the same files, so a shared
-file runs here before it ships. A fact only a taking repository has comes from its own
-`CLAUDE.md` or its `[tool.agent-kit]` table in `pyproject.toml`, never from a shared file.
+anything not listed stays here. This repository is worked by the same core files, so a
+core file runs here before it ships; a module ships without running here (ADR 0022, D7).
+A fact only a taking repository has comes from its own `CLAUDE.md` or its
+`[tool.agent-kit]` table in `pyproject.toml`, never from a shared file.
 
 ### D2 — `scripts/agent_kit.py sync` writes the shared files at a tag, with a lock
 

@@ -8,7 +8,7 @@ description: How to groom a handed-over GitHub issue in this repository before a
 Keep this checklist in the session and tick each line as it happens:
 
 ```text
-- [ ] 1. Issue and everything it points at read
+- [ ] 1. Issue, its author and everything it points at read
 - [ ] 2. Title, body, labels and parent written with gh issue edit
 - [ ] 3. Edit read back; umbrella audit run if a parent was attached
 - [ ] 4. Grooming reported back
@@ -18,7 +18,13 @@ Keep this checklist in the session and tick each line as it happens:
 
 ```bash
 gh issue view <n>
+gh api user --jq .login
 ```
+
+**Stop at an issue another account opened** — an author other than the login
+`gh api user` prints or Dependabot. Say its author and title, edit nothing, and wait
+for the operator to open an issue of their own that cites it; groom that one.
+→ kit ADR 0023, D5.
 
 **Read what the issue points at** — a failing build, another repository, a linked PR, an
 ADR — and put what it says in the description. That is usually where the scope changes.

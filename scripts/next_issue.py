@@ -16,8 +16,9 @@ from check_issue_umbrellas import AuditError, mapping, text, whole
 GH: Final = "gh"
 GIT: Final = "git"
 LIMIT: Final = "500"
-ISSUE_FIELDS: Final = "number,title,labels,blockedBy,subIssuesSummary"
-PULL_FIELDS: Final = "number,title"
+ISSUE_FIELDS: Final = "number,title,labels,blockedBy,subIssuesSummary,author"
+PULL_FIELDS: Final = "number,title,author,isCrossRepository"
+DEPENDABOT: Final = "app/dependabot"
 PARKED: Final = "future"
 OPEN: Final = "OPEN"
 CLAIMS: Final = "refs/claims/"
@@ -36,6 +37,33 @@ def entries(value: object, where: str) -> list[object]:
     return list(value)
 
 
+def flag(value: object, where: str) -> bool:
+    if not isinstance(value, bool):
+        raise AuditError(f"{where} is {type(value).__name__}, expected a boolean")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class Author:
+    login: str
+    bot: bool
+
+    def trusted(self, operator: str) -> bool:
+        return self.login == operator or (self.bot and self.login == DEPENDABOT)
+
+
+def author_from(payload: object, where: str) -> Author:
+    fields = mapping(payload, where)
+    return Author(
+        login=text(fields.get("login"), f"{where}.login"),
+        bot=flag(fields.get("is_bot"), f"{where}.is_bot"),
+    )
+
+
+def outsider(author: Author) -> str:
+    return f"opened by {author.login}: the operator's to take"
+
+
 @dataclass(frozen=True, slots=True)
 class Issue:
     number: int
@@ -43,6 +71,7 @@ class Issue:
     labels: frozenset[str]
     blocked_by: tuple[int, ...]
     children: int
+    author: Author
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +123,7 @@ def issue_from(payload: object, where: str) -> Issue:
             )
         ),
         children=whole(summary.get("total"), f"#{number}.subIssuesSummary.total"),
+        author=author_from(fields.get("author"), f"#{number}.author"),
     )
 
 
@@ -107,18 +137,26 @@ def issues_from(payload: object) -> list[Issue]:
     )
 
 
-def pulls_from(payload: object) -> dict[int, list[int]]:
+def pulls_from(payload: object, operator: str) -> dict[int, list[int]]:
     found: dict[int, list[int]] = {}
     for position, item in enumerate(entries(payload, f"{GH} pr list")):
         fields = mapping(item, f"pull request at position {position}")
         number = whole(fields.get("number"), f"pull request at position {position}.number")
+        author = author_from(fields.get("author"), f"pull request #{number}.author")
+        forked = flag(fields.get("isCrossRepository"), f"pull request #{number}.isCrossRepository")
+        if forked or not author.trusted(operator):
+            continue
         for issue in REFERENCE.findall(text(fields.get("title"), f"pull request #{number}.title")):
             found.setdefault(int(issue), []).append(number)
     return found
 
 
-def reasons(issue: Issue, pulls: dict[int, list[int]], claims: dict[int, Claim]) -> tuple[str, ...]:
+def reasons(
+    issue: Issue, pulls: dict[int, list[int]], claims: dict[int, Claim], operator: str
+) -> tuple[str, ...]:
     found: list[str] = []
+    if not issue.author.trusted(operator):
+        found.append(outsider(issue.author))
     if PARKED in issue.labels:
         found.append(f"parked — labelled {PARKED}")
     if issue.blocked_by:
@@ -135,9 +173,9 @@ def reasons(issue: Issue, pulls: dict[int, list[int]], claims: dict[int, Claim])
 
 
 def judge(
-    issues: list[Issue], pulls: dict[int, list[int]], claims: dict[int, Claim]
+    issues: list[Issue], pulls: dict[int, list[int]], claims: dict[int, Claim], operator: str
 ) -> list[Verdict]:
-    return [Verdict(issue, reasons(issue, pulls, claims)) for issue in issues]
+    return [Verdict(issue, reasons(issue, pulls, claims, operator)) for issue in issues]
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,24 +238,28 @@ def claim_next(
 
 Listing = Callable[[Path, str], object]
 Clock = Callable[[], datetime]
+Operator = Callable[[Path], str]
 
 
-def from_gh(repo: Path, kind: str) -> object:
-    fields = ISSUE_FIELDS if kind == "issue" else PULL_FIELDS
-    result = subprocess.run(
-        [GH, kind, "list", "--state", "open", "--limit", LIMIT, "--json", fields],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def gh_json(repo: Path, *args: str) -> object:
+    result = subprocess.run([GH, *args], cwd=repo, capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise AuditError(result.stderr.strip() or f"{GH} {kind} list exited {result.returncode}")
+        raise AuditError(result.stderr.strip() or f"{GH} {args[0]} exited {result.returncode}")
     try:
         parsed: object = json.loads(result.stdout)
     except json.JSONDecodeError as error:
         raise AuditError(f"{GH} returned output that is not JSON: {error}") from error
     return parsed
+
+
+def from_gh(repo: Path, kind: str) -> object:
+    fields = ISSUE_FIELDS if kind == "issue" else PULL_FIELDS
+    return gh_json(repo, kind, "list", "--state", "open", "--limit", LIMIT, "--json", fields)
+
+
+def operator_from_gh(repo: Path) -> str:
+    where = f"{GH} api user"
+    return text(mapping(gh_json(repo, "api", "user"), where).get("login"), f"{where}.login")
 
 
 def now() -> datetime:
@@ -275,10 +317,20 @@ def claimed_next(verdicts: list[Verdict], claims: Claims, holder: str, at: datet
     return 0
 
 
-def claimed(number: int, verdicts: list[Verdict], claims: Claims, holder: str, at: datetime) -> int:
+def claimed(
+    number: int,
+    verdicts: list[Verdict],
+    claims: Claims,
+    holder: str,
+    at: datetime,
+    operator: str,
+) -> int:
     verdict = next((verdict for verdict in verdicts if verdict.issue.number == number), None)
     if verdict is None:
         print(f"#{number} is not open", file=sys.stderr)
+        return 1
+    if not verdict.issue.author.trusted(operator):
+        print(f"#{number} is not free: {outsider(verdict.issue.author)}", file=sys.stderr)
         return 1
     current = claims.held().get(number)
     if current is not None and current.holder == holder:
@@ -304,7 +356,12 @@ def released(number: int, claims: Claims) -> int:
     return 0
 
 
-def main(argv: list[str], listing: Listing = from_gh, clock: Clock = now) -> int:
+def main(
+    argv: list[str],
+    listing: Listing = from_gh,
+    clock: Clock = now,
+    operator: Operator = operator_from_gh,
+) -> int:
     options = parser().parse_args(argv[1:])
     claim: int | None = options.claim
     release: int | None = options.release
@@ -316,14 +373,15 @@ def main(argv: list[str], listing: Listing = from_gh, clock: Clock = now) -> int
     try:
         if release is not None:
             return released(release, claims)
+        login = operator(root)
         issues = issues_from(listing(root, "issue"))
-        pulls = pulls_from(listing(root, "pr"))
-        verdicts = judge(issues, pulls, prune(issues, claims))
+        pulls = pulls_from(listing(root, "pr"), login)
+        verdicts = judge(issues, pulls, prune(issues, claims), login)
         if claim is None or holder is None:
             return listed(verdicts)
         if claim == NEXT:
             return claimed_next(verdicts, claims, holder, clock())
-        return claimed(claim, verdicts, claims, holder, clock())
+        return claimed(claim, verdicts, claims, holder, clock(), login)
     except (AuditError, ClaimError) as error:
         print(error, file=sys.stderr)
         return 2

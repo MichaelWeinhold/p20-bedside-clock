@@ -92,8 +92,6 @@ uv run cargo test --locked
 
 - `production` is the image that is on the phone. Its ruleset requires the same checks as
   `main`, and it takes a **merge commit** only. → `.claude/rules/production.md`.
-- **Merge a PR on green by itself**: there is no human review gate here. A PR that takes
-  a kit tag is the exception and waits for the operator. → kit ADR 0015, D3.
 - **`uv run python scripts/prompt_audit.py`** runs before promoting to `production`. It
   needs no session to type a command into, so never ask for one.
 - **`Cargo.toml` is a manifest too**: a new crate dependency needs its

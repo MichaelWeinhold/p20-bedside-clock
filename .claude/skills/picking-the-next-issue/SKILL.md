@@ -16,4 +16,8 @@ description: How a session picks the next free issue in this repository and clai
    means nothing is free: report the reasons and stop.
 4. **Hand the printed number to `grooming-an-issue`**, then follow `feature-lifecycle`.
 
+**Leave an issue another account opened to the operator.** `next_issue.py` lists it as
+`opened by <login>: the operator's to take` and `--claim <n>` refuses it; say so and
+stop. → kit ADR 0023, D2, D5.
+
 **Run `--release <n>` when stopping without a merge**; a merge releases on its own.

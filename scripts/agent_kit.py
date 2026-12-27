@@ -3,18 +3,23 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
+
+from kit_settings import PROJECT, TABLE, SettingsError, settings
 
 GIT: Final = "git"
 MANIFEST: Final = "agent-kit.toml"
 LOCK: Final = "agent-kit.lock"
 ITSELF: Final = PurePosixPath("scripts/agent_kit.py")
+LEFT_OUT: Final = "evals"
 KIT_ROOT: Final = Path(__file__).resolve().parents[1]
 COMMIT: Final = re.compile(r"^[0-9a-f]{40}$")
 DIGEST: Final = re.compile(r"^[0-9a-f]{64}$")
@@ -27,6 +32,21 @@ ECOSYSTEM: Final = re.compile(
     r"""^(\s*)(-\s+)?package-ecosystem:\s*["']?github-actions["']?\s*(?:#.*)?$"""
 )
 IGNORE_KEY: Final = re.compile(r"^(\s*)ignore:\s*$")
+MODULES: Final = PurePosixPath("modules")
+MODULE_NAME: Final = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+MODULE_KEYS: Final = frozenset({"description", "ship"})
+MODULE_SKILLS: Final = PurePosixPath(".claude/skills")
+MODULE_RULES: Final = PurePosixPath(".claude/rules")
+MODULE_SCRIPTS: Final = PurePosixPath("scripts")
+KIT_URL: Final = "https://github.com/{repository}.git"
+NO_PROMPT: Final = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+RUN: Final = "uv run python scripts/agent_kit.py"
+SWITCHES: Final = frozenset({"enable", "disable"})
+TABLE_HEADER: Final = re.compile(
+    r"""^\s*\[\s*tool\s*\.\s*(?:agent-kit|"agent-kit")\s*\]\s*(?:#.*)?$"""
+)
+ANY_HEADER: Final = re.compile(r"^\s*\[")
+MODULES_KEY: Final = re.compile(r"^\s*modules\s*=")
 
 
 class CannotRunError(Exception):
@@ -50,6 +70,13 @@ class Payload:
 
 
 @dataclass(frozen=True, slots=True)
+class Module:
+    name: str
+    description: str
+    entries: tuple[Shipped, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Calls:
     repository: str
     callers: tuple[PurePosixPath, ...]
@@ -62,25 +89,44 @@ class Lock:
     files: dict[PurePosixPath, str]
     directories: tuple[PurePosixPath, ...]
     calls: Calls = Calls("", ())
+    modules: tuple[str, ...] = ()
 
 
-def git(root: Path, *arguments: str) -> str:
+@dataclass(frozen=True, slots=True)
+class Installed:
+    lock: Lock
+    shipped: int
+    written: tuple[PurePosixPath, ...]
+    removed: tuple[PurePosixPath, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Report:
+    lines: tuple[str, ...]
+    data: dict[str, object]
+    problems: tuple[str, ...] = ()
+
+
+def git_bytes(root: Path, *arguments: str, env: dict[str, str] | None = None) -> bytes:
     try:
         result = subprocess.run(
             [GIT, *arguments],
             cwd=root,
             capture_output=True,
-            text=True,
             timeout=60,
             check=False,
+            env=None if env is None else {**os.environ, **env},
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise CannotRunError(f"{GIT} could not run: {error}") from error
     if result.returncode != 0:
-        raise CannotRunError(
-            f"{GIT} {' '.join(arguments)} failed in {root}: {result.stderr.strip()}"
-        )
+        stderr = result.stderr.decode("utf-8", errors="replace").strip()
+        raise CannotRunError(f"{GIT} {' '.join(arguments)} failed in {root}: {stderr}")
     return result.stdout
+
+
+def git(root: Path, *arguments: str, env: dict[str, str] | None = None) -> str:
+    return git_bytes(root, *arguments, env=env).decode("utf-8")
 
 
 def relative(value: object, where: str) -> PurePosixPath:
@@ -98,15 +144,52 @@ def relative(value: object, where: str) -> PurePosixPath:
     return path
 
 
+def parsed(content: bytes, name: str) -> dict[str, object]:
+    try:
+        return tomllib.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise ProblemError(f"{name} cannot be read: {error}") from error
+
+
 def toml(path: Path) -> dict[str, object]:
     try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        content = path.read_bytes()
+    except OSError as error:
         raise ProblemError(f"{path.name} cannot be read: {error}") from error
+    return parsed(content, path.name)
 
 
-def manifest(kit: Path) -> list[Shipped]:
-    ship = toml(kit / MANIFEST).get("ship")
+def tracked(root: Path, path: PurePosixPath, *flags: str) -> list[PurePosixPath]:
+    listed = git(root, "ls-files", "-z", *flags, "--", str(path))
+    return sorted(PurePosixPath(name) for name in listed.split("\0") if name)
+
+
+@dataclass(frozen=True, slots=True)
+class Source:
+    root: Path
+    commit: str = ""
+
+    def files(self, path: PurePosixPath) -> list[PurePosixPath]:
+        if not self.commit:
+            return tracked(self.root, path)
+        listed = git(self.root, "ls-tree", "-r", "-z", "--name-only", self.commit, "--", str(path))
+        return sorted(PurePosixPath(name) for name in listed.split("\0") if name)
+
+    def read(self, path: PurePosixPath) -> bytes:
+        if self.commit:
+            return git_bytes(self.root, "cat-file", "blob", f"{self.commit}:{path}")
+        try:
+            return (self.root / path).read_bytes()
+        except OSError as error:
+            raise ProblemError(f"{path} cannot be read: {error}") from error
+
+
+def manifest_table(kit: Source) -> dict[str, object]:
+    return parsed(kit.read(PurePosixPath(MANIFEST)), MANIFEST)
+
+
+def manifest(kit: Source) -> list[Shipped]:
+    ship = manifest_table(kit).get("ship")
     if not isinstance(ship, dict) or not ship:
         raise ProblemError(f"{MANIFEST} has no [ship] table of source = destination")
     entries = [
@@ -197,31 +280,152 @@ def with_ignore(text: str, repository: str) -> str:
     return "\n".join(lines) + ("\n" if text.endswith("\n") or not text else "")
 
 
-def tracked(root: Path, path: PurePosixPath, *flags: str) -> list[PurePosixPath]:
-    listed = git(root, "ls-files", "-z", *flags, "--", str(path))
-    return sorted(PurePosixPath(name) for name in listed.split("\0") if name)
+def files_of(kit: Source, entry: Shipped) -> list[Shipped]:
+    found = kit.files(entry.source)
+    if found == [entry.source]:
+        return [entry]
+    return [
+        Shipped(name, entry.destination / inner)
+        for name in found
+        if LEFT_OUT not in (inner := name.relative_to(entry.source)).parts[:-1]
+    ]
 
 
-def payload(kit: Path) -> Payload:
+def payload(kit: Source, enabled: Iterable[Shipped] = ()) -> Payload:
     files: list[Shipped] = []
     directories: list[PurePosixPath] = []
-    for entry in manifest(kit):
-        found = tracked(kit, entry.source)
+    for entry in [*manifest(kit), *enabled]:
+        found = files_of(kit, entry)
         if not found:
             raise ProblemError(f"{MANIFEST} ships {entry.source}, which git does not track")
-        if found == [entry.source]:
-            files.append(entry)
-            continue
-        directories.append(entry.destination)
-        files.extend(
-            Shipped(name, entry.destination / name.relative_to(entry.source)) for name in found
-        )
+        if found != [entry]:
+            directories.append(entry.destination)
+        files.extend(found)
     seen: set[PurePosixPath] = set()
     for shipped in files:
         if shipped.destination in seen:
             raise ProblemError(f"{MANIFEST} lands two files on {shipped.destination}")
         seen.add(shipped.destination)
     return Payload(tuple(files), tuple(directories))
+
+
+def module_table(name: str, table: object) -> Module:
+    where = f"{MANIFEST} [modules.{name}]"
+    if MODULE_NAME.match(name) is None:
+        raise ProblemError(f"{where} is not a module name; use lowercase words joined by '-'")
+    if not isinstance(table, dict):
+        raise ProblemError(f"{where} is {table!r}, expected a table")
+    if unknown := sorted(set(table) - MODULE_KEYS):
+        raise ProblemError(f"{where} has {', '.join(unknown)}; it takes description and ship")
+    description = table.get("description")
+    if not isinstance(description, str) or not description.strip() or "\n" in description:
+        raise ProblemError(f"{where} description is {description!r}, expected one line")
+    ship = table.get("ship")
+    if not isinstance(ship, dict) or not ship:
+        raise ProblemError(f"{where} has no [modules.{name}.ship] table of source = destination")
+    entries = tuple(
+        Shipped(relative(source, f"{where} source"), relative(target, f"{where} {source}"))
+        for source, target in ship.items()
+    )
+    return Module(name, description, entries)
+
+
+def modules(kit: Source) -> list[Module]:
+    declared = manifest_table(kit).get("modules", {})
+    if not isinstance(declared, dict):
+        raise ProblemError(f"{MANIFEST} modules is {declared!r}, expected [modules.<name>] tables")
+    return [module_table(name, table) for name, table in declared.items()]
+
+
+def chosen_modules(root: Path) -> tuple[str, ...]:
+    try:
+        return settings(root).modules
+    except SettingsError as error:
+        raise ProblemError(str(error)) from error
+
+
+def enabled_entries(kit: Source, chosen: tuple[str, ...], label: str) -> list[Shipped]:
+    declared = {module.name: module for module in modules(kit)}
+    unknown = [name for name in chosen if name not in declared]
+    if unknown:
+        offered = ", ".join(sorted(declared)) or "none"
+        repairs = "; ".join(f"`{RUN} disable {name}`" for name in unknown)
+        raise ProblemError(
+            f"{TABLE} modules in {PROJECT} names {', '.join(unknown)}, which the kit at {label} "
+            f"does not have; its modules are: {offered}. Run {repairs} to drop it from the list."
+        )
+    return [entry for name in chosen for entry in declared[name].entries]
+
+
+def module_files(kit: Source) -> list[Shipped]:
+    return [
+        shipped
+        for module in modules(kit)
+        for entry in module.entries
+        for shipped in files_of(kit, entry)
+    ]
+
+
+def under(path: PurePosixPath, roots: Iterable[PurePosixPath]) -> bool:
+    return any(path.is_relative_to(root) for root in roots)
+
+
+def module_may_land(destination: PurePosixPath) -> bool:
+    if destination.is_relative_to(MODULE_SKILLS):
+        return len(destination.relative_to(MODULE_SKILLS).parts) > 1
+    if destination.is_relative_to(MODULE_RULES):
+        return destination.suffix == ".md"
+    return destination.is_relative_to(MODULE_SCRIPTS)
+
+
+def placement_problems(kit: Source, module: Module) -> list[str]:
+    home = MODULES / module.name
+    found: list[str] = []
+    for entry in module.entries:
+        if entry.source == home or not entry.source.is_relative_to(home):
+            found.append(
+                f"module {module.name} ships {entry.source}, outside {home}/, where its "
+                "files live. → kit ADR 0022, D7."
+            )
+        elif not kit.files(entry.source):
+            found.append(f"module {module.name} ships {entry.source}, which git does not track")
+    return found
+
+
+def landing_problems(kit: Source, declared: list[Module]) -> list[str]:
+    core = payload(kit)
+    owned = [shipped.destination for shipped in core.files] + list(core.directories)
+    landed: dict[PurePosixPath, str] = {}
+    found: list[str] = []
+    for module in declared:
+        for shipped in (file for entry in module.entries for file in files_of(kit, entry)):
+            lands = f"module {module.name} lands {shipped.source} on {shipped.destination}"
+            if not module_may_land(shipped.destination):
+                found.append(
+                    f"{lands}. A module lands only in {MODULE_SKILLS}/<skill>/, as a .md in "
+                    f"{MODULE_RULES}/, or in {MODULE_SCRIPTS}/; anything else would overwrite "
+                    "a repository's own file or need a hand edit there. → kit ADR 0022, D6."
+                )
+            elif under(shipped.destination, owned):
+                found.append(
+                    f"{lands}, which the core ships. A module adds to the core and never "
+                    "replaces a core file. → kit ADR 0022, D1."
+                )
+            elif (other := landed.setdefault(shipped.destination, module.name)) != module.name:
+                found.append(f"{lands}, where module {other} lands too")
+    return found
+
+
+def module_problems(kit: Source) -> list[str]:
+    declared = modules(kit)
+    placed = [problem for module in declared for problem in placement_problems(kit, module)]
+    found = placed or landing_problems(kit, declared)
+    names = {module.name for module in declared}
+    homes = {path.parts[1] for path in kit.files(MODULES) if len(path.parts) > 2}
+    return found + [
+        f"{MODULES}/{name}/ has no [modules.{name}] table in {MANIFEST}, so nothing ships it"
+        for name in sorted(homes - names)
+    ]
 
 
 def digest(content: bytes) -> str:
@@ -235,12 +439,14 @@ def quoted(value: str) -> str:
 def lock_text(lock: Lock) -> str:
     directories = ", ".join(quoted(str(path)) for path in lock.directories)
     callers = ", ".join(quoted(str(path)) for path in lock.calls.callers)
+    enabled = ", ".join(quoted(name) for name in lock.modules)
     lines = [
         f"tag = {quoted(lock.tag)}",
         f"commit = {quoted(lock.commit)}",
         f"directories = [{directories}]",
         f"repository = {quoted(lock.calls.repository)}",
         f"callers = [{callers}]",
+        f"modules = [{enabled}]",
         "",
         "[files]",
         *(f"{quoted(str(path))} = {quoted(hashed)}" for path, hashed in lock.files.items()),
@@ -266,12 +472,18 @@ def read_lock(root: Path) -> Lock:
         if not isinstance(hashed, str) or DIGEST.match(hashed) is None:
             raise ProblemError(f"{LOCK} {name} is {hashed!r}, expected a SHA-256")
         hashes[relative(name, f"{LOCK} file")] = hashed
+    enabled = loaded.get("modules", [])
+    if not isinstance(enabled, list) or not all(
+        isinstance(name, str) and MODULE_NAME.match(name) for name in enabled
+    ):
+        raise ProblemError(f"{LOCK} modules is {enabled!r}, expected a list of module names")
     return Lock(
         tag,
         commit,
         hashes,
         tuple(relative(path, f"{LOCK} directory") for path in directories),
         calls_from(loaded, LOCK),
+        tuple(str(name) for name in enabled),
     )
 
 
@@ -311,47 +523,120 @@ def prune(root: Path, path: Path) -> None:
         parent.rmdir()
 
 
-def sync(kit: Path, target: Path, untagged: bool) -> str:
-    kit = repository_root(kit)
-    target = repository_root(target)
-    if target == kit:
-        raise CannotRunError("the kit cannot sync into itself")
-    tag, commit = version(kit, untagged)
-    shipped = payload(kit)
-    calls = calls_from(toml(kit / MANIFEST), MANIFEST)
-    contents = {entry.destination: (kit / entry.source).read_bytes() for entry in shipped.files}
+def collisions(
+    contents: dict[PurePosixPath, bytes],
+    destinations: dict[PurePosixPath, Path],
+    before: Lock | None,
+) -> list[PurePosixPath]:
+    listed = set() if before is None else {*before.files, *before.calls.callers}
+    return [
+        path
+        for path, content in contents.items()
+        if path not in listed
+        and destinations[path].exists()
+        and not (destinations[path].is_file() and destinations[path].read_bytes() == content)
+    ]
+
+
+def unchanged(path: Path, content: bytes) -> bool:
+    return path.is_file() and path.read_bytes() == content
+
+
+def install(kit: Source, target: Path, tag: str, chosen: tuple[str, ...]) -> Installed:
+    commit = kit.commit
+    shipped = payload(kit, enabled_entries(kit, chosen, tag or commit[:12]))
+    calls = calls_from(manifest_table(kit), MANIFEST)
+    contents = {entry.destination: kit.read(entry.source) for entry in shipped.files}
     for caller in calls.callers:
         if caller in contents:
             raise ProblemError(f"{MANIFEST} both ships and calls {caller}")
-        text = (kit / caller).read_text(encoding="utf-8")
+        text = kit.read(caller).decode("utf-8")
         contents[caller] = pinned(text, caller, calls, commit, tag).encode()
     destinations = {path: inside(target, path) for path in contents}
     before = read_lock(target) if (target / LOCK).exists() else None
+    if refused := collisions(contents, destinations, before):
+        raise ProblemError(
+            "\n".join(
+                f"sync would overwrite {path}, which {LOCK} does not list as the kit's"
+                for path in refused
+            )
+            + "\nNothing was written. Move each file aside or delete it, then sync again."
+        )
     previous = [] if before is None else [*before.files, *before.calls.callers]
-    stale = [inside(target, path) for path in previous if path not in contents]
-    for located in stale:
-        if located.is_file():
+    removed: list[PurePosixPath] = []
+    for path in previous:
+        located = inside(target, path)
+        if path not in contents and located.is_file():
             located.unlink()
             prune(target, located)
+            removed.append(path)
+    written: list[PurePosixPath] = []
     for path, content in contents.items():
         destination = destinations[path]
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_bytes(content)
+        if not unchanged(destination, content):
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
+            written.append(path)
     dependabot = inside(target, DEPENDABOT)
     if calls.callers and dependabot.is_file():
         current = dependabot.read_text(encoding="utf-8")
         if (updated := with_ignore(current, calls.repository)) != current:
             dependabot.write_text(updated, encoding="utf-8")
+            written.append(DEPENDABOT)
     lock = Lock(
         tag,
         commit,
         {path: digest(content) for path, content in contents.items() if path not in calls.callers},
         shipped.directories,
         calls,
+        tuple(sorted(chosen)),
     )
-    (target / LOCK).write_text(lock_text(lock), encoding="utf-8")
+    locked = lock_text(lock).encode()
+    if not unchanged(target / LOCK, locked):
+        (target / LOCK).write_bytes(locked)
+        written.append(PurePosixPath(LOCK))
+    return Installed(lock, len(contents), tuple(written), tuple(removed))
+
+
+def sync(kit: Path, target: Path, untagged: bool) -> str:
+    kit = repository_root(kit)
+    target = repository_root(target)
+    if target == kit:
+        if (kit / LOCK).exists() and not (kit / MANIFEST).exists():
+            lock = read_lock(kit)
+            raise CannotRunError(
+                f"{kit} takes the kit at {at(lock)} and cannot sync from itself. Run "
+                f"`{RUN} sync {kit}` from {resync(lock)}, or pass --kit <that clone>."
+            )
+        raise CannotRunError("the kit cannot sync into itself")
+    tag, commit = version(kit, untagged)
+    done = install(Source(kit, commit), target, tag, chosen_modules(target))
     label = tag or "an untagged commit"
-    return f"synced {len(contents)} files at {label} ({commit[:12]}), removed {len(stale)}"
+    enabled = ", ".join(done.lock.modules) or "none"
+    return (
+        f"synced {done.shipped} files at {label} ({commit[:12]}), removed {len(done.removed)}, "
+        f"modules: {enabled}"
+    )
+
+
+def module_list_problems(root: Path, lock: Lock) -> list[str]:
+    chosen = chosen_modules(root)
+    if set(chosen) == set(lock.modules):
+        return []
+    listed = ", ".join(chosen) or "none"
+    locked = ", ".join(lock.modules) or "none"
+    repairs = [f"`{RUN} enable {name}`" for name in chosen if name not in lock.modules] + [
+        f"`{RUN} disable {name}`" for name in lock.modules if name not in chosen
+    ]
+    return [
+        f"{TABLE} modules in {PROJECT} lists {listed}, and {LOCK} has {locked}. Run "
+        f"{'; '.join(repairs)}, which writes or removes the module at the locked commit. "
+        "→ kit ADR 0022, D5."
+    ]
+
+
+def resync(lock: Lock) -> str:
+    return f"a clean kit clone at {lock.tag or lock.commit[:12]}"
 
 
 def lock_problems(root: Path, lock: Lock) -> list[str]:
@@ -359,7 +644,9 @@ def lock_problems(root: Path, lock: Lock) -> list[str]:
     for path, hashed in lock.files.items():
         located = inside(root, path)
         if not located.is_file():
-            found.append(f"{path} is missing; run sync, never restore it by hand")
+            found.append(
+                f"{path} is missing; run sync from {resync(lock)}, never restore it by hand"
+            )
         elif digest(located.read_bytes()) != hashed:
             found.append(f"{path} is edited; make the change in the kit and sync it back")
     for directory in lock.directories:
@@ -384,7 +671,9 @@ def caller_problems(root: Path, lock: Lock) -> list[str]:
     for caller in lock.calls.callers:
         located = inside(root, caller)
         if not located.is_file():
-            found.append(f"{caller} is missing; run sync, never restore it by hand")
+            found.append(
+                f"{caller} is missing; run sync from {resync(lock)}, never restore it by hand"
+            )
         elif uses.search(located.read_text(encoding="utf-8")) is None:
             found.append(f"{caller} calls no workflow of {lock.calls.repository}; run sync")
     for path in workflow_files(root):
@@ -435,22 +724,253 @@ def check(root: Path) -> tuple[str, list[str]]:
     if (root / LOCK).exists():
         lock = read_lock(root)
         found = (
-            lock_problems(root, lock)
+            module_list_problems(root, lock)
+            + lock_problems(root, lock)
             + caller_problems(root, lock)
             + dependabot_problems(root, lock)
         )
         label = lock.tag or "an untagged commit"
         summary = (
             f"agent-kit {label} ({lock.commit[:12]}): {len(lock.files)} files locked, "
-            f"{len(lock.calls.callers)} callers pinned"
+            f"{len(lock.calls.callers)} callers pinned, {len(lock.modules)} modules"
         )
         return summary, found
     if (root / MANIFEST).exists():
-        shipped = payload(root)
-        callers = calls_from(toml(root / MANIFEST), MANIFEST).callers
-        summary = f"{MANIFEST} ships {len(shipped.files)} files and {len(callers)} callers"
-        return summary, kit_caller_problems(root)
+        kit = Source(root)
+        shipped = payload(kit)
+        callers = calls_from(manifest_table(kit), MANIFEST).callers
+        summary = (
+            f"{MANIFEST} ships {len(shipped.files)} files, {len(callers)} callers "
+            f"and {len(modules(kit))} modules"
+        )
+        return summary, kit_caller_problems(root) + module_problems(kit)
     raise CannotRunError(f"{root} has neither {LOCK} nor {MANIFEST}")
+
+
+def present(root: Path, commit: str) -> bool:
+    try:
+        git(root, "cat-file", "-e", f"{commit}^{{commit}}")
+    except CannotRunError:
+        return False
+    return True
+
+
+def fetch(root: Path, lock: Lock, url: str) -> None:
+    if present(root, lock.commit):
+        return
+    if not url and not lock.calls.repository:
+        raise CannotRunError(
+            f"{LOCK} names no kit repository to fetch {lock.commit} from; pass --kit-url "
+            "<a clone URL of the kit>"
+        )
+    url = url or KIT_URL.format(repository=lock.calls.repository)
+    try:
+        git(
+            root,
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-write-fetch-head",
+            url,
+            lock.commit,
+            env=NO_PROMPT,
+        )
+    except CannotRunError as error:
+        reason = str(error).rstrip(".")
+        raise CannotRunError(
+            f"the kit at {lock.commit} could not be fetched from {url}: {reason}. Check the "
+            "network and run the command again, or pass --kit-url <a clone URL of the kit>."
+        ) from error
+    if not present(root, lock.commit):
+        raise CannotRunError(f"{url} does not hold the kit commit {lock.commit}")
+
+
+def locked_kit(root: Path, url: str) -> tuple[Lock, Source]:
+    if not (root / LOCK).exists():
+        if (root / MANIFEST).exists():
+            raise CannotRunError(
+                "this is the kit, which enables no module for itself; enable a module in a "
+                "repository that takes the kit. → kit ADR 0022, rejected alternatives."
+            )
+        raise CannotRunError(
+            f"{root} has no {LOCK}; take the kit first with `{RUN} sync {root}` from a clean "
+            "kit clone at a tag"
+        )
+    lock = read_lock(root)
+    fetch(root, lock, url)
+    return lock, Source(root, lock.commit)
+
+
+def value_end(lines: list[str], start: int, end: int) -> int:
+    for stop in range(start, end):
+        try:
+            tomllib.loads("\n".join(lines[start : stop + 1]))
+        except tomllib.TOMLDecodeError:
+            continue
+        return stop
+    raise ProblemError(f"{TABLE} modules in {PROJECT} has no value this command can read")
+
+
+def with_modules(text: str, names: tuple[str, ...]) -> str:
+    line = f"modules = [{', '.join(quoted(name) for name in names)}]"
+    lines = text.splitlines()
+    header = next((number for number, row in enumerate(lines) if TABLE_HEADER.match(row)), None)
+    if header is None:
+        lead = text if not text or text.endswith("\n") else text + "\n"
+        gap = "\n" if lead else ""
+        return f"{lead}{gap}{TABLE}\n{line}\n"
+    end = next(
+        (number for number in range(header + 1, len(lines)) if ANY_HEADER.match(lines[number])),
+        len(lines),
+    )
+    start = next(
+        (number for number in range(header + 1, end) if MODULES_KEY.match(lines[number])), None
+    )
+    if start is None:
+        lines.insert(header + 1, line)
+    else:
+        lines[start : value_end(lines, start, end) + 1] = [line]
+    return "\n".join(lines) + "\n"
+
+
+def project_text(root: Path, names: tuple[str, ...]) -> str:
+    path = root / PROJECT
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    updated = with_modules(text, names)
+    expected = tomllib.loads(text)
+    expected.setdefault("tool", {}).setdefault("agent-kit", {})["modules"] = list(names)
+    try:
+        holds = tomllib.loads(updated) == expected
+    except tomllib.TOMLDecodeError:
+        holds = False
+    if not holds:
+        listed = ", ".join(quoted(name) for name in names)
+        raise ProblemError(
+            f"{PROJECT} holds {TABLE} in a shape this command cannot edit. Set its modules "
+            f"to [{listed}] by hand, then run the command again."
+        )
+    return updated
+
+
+def module_entry(module: Module, chosen: tuple[str, ...], lock: Lock) -> dict[str, object]:
+    return {
+        "name": module.name,
+        "description": module.description,
+        "enabled": module.name in chosen,
+        "locked": module.name in lock.modules,
+    }
+
+
+def at(lock: Lock) -> str:
+    return f"{lock.tag or 'an untagged commit'} ({lock.commit[:12]})"
+
+
+def listing(root: Path, url: str) -> Report:
+    root = repository_root(root)
+    lock, kit = locked_kit(root, url)
+    chosen = chosen_modules(root)
+    declared = modules(kit)
+    names = {module.name for module in declared}
+    problems = module_list_problems(root, lock) + [
+        f"{TABLE} modules in {PROJECT} names {name}, which the kit at {at(lock)} does not "
+        f"have. Run `{RUN} disable {name}`."
+        for name in chosen
+        if name not in names
+    ]
+    lines = [f"agent-kit {at(lock)}: {len(declared)} modules"] + [
+        f"{'on ' if module.name in chosen else 'off'}  {module.name}  {module.description}"
+        for module in declared
+    ]
+    data: dict[str, object] = {
+        "command": "modules",
+        "tag": lock.tag,
+        "commit": lock.commit,
+        "modules": [module_entry(module, chosen, lock) for module in declared],
+    }
+    return Report(tuple(lines), data, tuple(problems))
+
+
+def command_name(on: bool) -> str:
+    return "enable" if on else "disable"
+
+
+def switch(root: Path, name: str, on: bool, url: str) -> Report:
+    root = repository_root(root)
+    lock, kit = locked_kit(root, url)
+    chosen = chosen_modules(root)
+    declared = {module.name for module in modules(kit)}
+    if name not in declared and (on or (name not in chosen and name not in lock.modules)):
+        offered = ", ".join(sorted(declared)) or "none"
+        raise ProblemError(
+            f"the kit at {at(lock)} has no module {name}; its modules are: {offered}. "
+            f"Run `{RUN} modules` to list them."
+        )
+    wanted = (
+        (chosen if name in chosen else (*chosen, name))
+        if on
+        else tuple(module for module in chosen if module != name)
+    )
+    if edited := [
+        path
+        for path, hashed in lock.files.items()
+        if (located := inside(root, path)).is_file() and digest(located.read_bytes()) != hashed
+    ]:
+        raise ProblemError(
+            "\n".join(
+                f"{path} is edited, and {command_name(on)} would overwrite it" for path in edited
+            )
+            + "\nNothing was written. Make the change in the kit, or undo it with "
+            "`git checkout -- <path>`, then run the command again."
+        )
+    project = project_text(root, wanted) if wanted != chosen else None
+    done = install(kit, root, lock.tag, wanted)
+    written = list(done.written)
+    if project is not None:
+        (root / PROJECT).write_text(project, encoding="utf-8")
+        written.append(PurePosixPath(PROJECT))
+    command = command_name(on)
+    changed = bool(written or done.removed)
+    state = "enabled" if on else "disabled"
+    summary = (
+        f"{state} {name} at {at(lock)}: wrote {len(written)} files, removed {len(done.removed)}"
+        if changed
+        else f"{name} is {state} at {at(lock)}; nothing changed"
+    )
+    data: dict[str, object] = {
+        "command": command,
+        "module": name,
+        "changed": changed,
+        "tag": lock.tag,
+        "commit": lock.commit,
+        "modules": list(done.lock.modules),
+        "written": [path.as_posix() for path in written],
+        "removed": [path.as_posix() for path in done.removed],
+    }
+    return Report((summary,), data)
+
+
+def module_command(arguments: argparse.Namespace) -> int:
+    command = str(arguments.command)
+    root, url = Path(arguments.root), str(arguments.kit_url)
+    code = 0
+    try:
+        if command == "modules":
+            report = listing(root, url)
+        else:
+            report = switch(root, str(arguments.name), command == "enable", url)
+        code = 1 if report.problems else 0
+    except CannotRunError as error:
+        report, code = Report((), {"command": command}, (str(error),)), 2
+    except ProblemError as error:
+        report, code = Report((), {"command": command}, (str(error),)), 1
+    if arguments.json:
+        print(json.dumps({**report.data, "problems": list(report.problems)}, indent=2))
+    else:
+        for line in report.lines:
+            print(line)
+    for problem in report.problems:
+        print(problem, file=sys.stderr)
+    return code
 
 
 def parser() -> argparse.ArgumentParser:
@@ -462,11 +982,25 @@ def parser() -> argparse.ArgumentParser:
     syncing.add_argument("--untagged", action="store_true")
     checking = commands.add_parser("check", help="fail on an edited, missing or unlisted file")
     checking.add_argument("root", type=Path, nargs="?", default=Path.cwd())
+    helps = {
+        "modules": "list the modules of the locked kit commit and which are on",
+        "enable": "turn a module on at the locked kit commit",
+        "disable": "turn a module off at the locked kit commit",
+    }
+    for name, text in helps.items():
+        command = commands.add_parser(name, help=text)
+        if name in SWITCHES:
+            command.add_argument("name")
+        command.add_argument("--root", type=Path, default=Path.cwd())
+        command.add_argument("--kit-url", default="")
+        command.add_argument("--json", action="store_true")
     return parsing
 
 
 def main(argv: list[str]) -> int:
     arguments = parser().parse_args(argv[1:])
+    if arguments.command not in {"sync", "check"}:
+        return module_command(arguments)
     try:
         if arguments.command == "sync":
             print(sync(arguments.kit, arguments.target, arguments.untagged))
