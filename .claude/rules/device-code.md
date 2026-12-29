@@ -22,3 +22,6 @@ paths:
   all of the image that is ours.
 - **Log to the kernel log** (`/dev/kmsg`) once a logger exists; there is no console to
   read.
+- **Write raw Rust too**: no `///`. Clippy runs `pedantic` with warnings denied.
+- **Parse device bytes into a typed value at the adapter** and return `HardwareError` on
+  anything unexpected.

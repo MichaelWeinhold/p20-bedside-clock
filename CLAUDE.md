@@ -107,15 +107,6 @@ uv run cargo test --locked
   or a recorded fixture. Only when nothing is left to test there does the check go in
   `docs/manual-steps/`, with the reading in the issue.
 
-## Code style
-
-- **Write raw Rust too**: no `///`. Clippy runs `pedantic` with warnings denied.
-- **Parse device bytes into a typed value at the adapter** and return `HardwareError` on
-  anything unexpected.
-
 ## Testing
 
-**Test every rule in `alarm-core` on the host**, with fakes for the hardware traits.
-**Keep every test off the phone.** A test that needs device output uses a recorded
-fixture under `tests/fixtures/` or the crate's own `testdata/`. →
-`.claude/rules/testing-the-device.md`.
+**Test on the host, never on the phone.** → `.claude/rules/testing-the-device.md`.
