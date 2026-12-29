@@ -39,6 +39,7 @@ next sync; `scripts/agent_kit.py check` fails on an edit here. → kit ADR 0002,
 | `manifests` | the manifests the dependency gate reads: `pyproject.toml`, `package.json`, `Cargo.toml` | `["pyproject.toml"]` |
 | `required-checks` | the checks the branch ruleset requires; each `checks / <job>` is a job in `checks.yml` | the kit's five, below |
 | `modules` | the kit's modules `sync` writes besides the core; `check` fails when `agent-kit.lock` holds others | `[]` |
+| `main-gate` | what gates a pull request into `main`: `"ci"`, green CI, or `"local"`, a local merge gate; `required-checks` names CI's checks under both → kit ADR 0021, D1 | `"ci"` |
 
 **Switch a module with `scripts/agent_kit.py modules`, `enable <name>` and
 `disable <name>`**, each with `--json` for a parseable result; `check` fails on a
@@ -74,8 +75,11 @@ These are mechanisms, and hold whether or not a procedure is read:
 
 - The branch ruleset blocks a merge until every check in `required-checks` is green on
   an up-to-date branch: at least `checks / check`, `checks / secrets`,
-  `kit / closing-references`, `kit / dependencies` and `kit / bug-test`. It permits no
-  direct push, force push or deletion on `main`.
+  `kit / closing-references`, `kit / dependencies` and `kit / bug-test`. Under
+  `main-gate = "local"`, `main`'s ruleset requires the status `local / merge-gate` there
+  instead, which `scripts/merge_gate.py` posts, and the release branch's ruleset requires
+  `required-checks`. It permits no direct push, force push or deletion on `main`.
+  → kit ADR 0021, D3.
 - `main` takes **squash or rebase** merges only.
 - `.claude/hooks/git_commit_guard.py` refuses a commit on `main`, a branch named none of
   `<type>/` for a Conventional Commits type, or a branch this session did not switch to;
@@ -92,11 +96,19 @@ These are mechanisms, and hold whether or not a procedure is read:
 **Work every issue in its own `git worktree`**, never in the shared checkout, which stays
 on `main`. → kit ADR 0007, D1.
 
+**Write a check of another toolchain as a Tooling line `uv run <binary> …`**, and one
+that runs in a subdirectory as `uv --directory <dir> run <binary> …`;
+`scripts/run_checks.py` refuses a line that starts anything but `uv`.
+→ kit ADR 0026, D1 and D2.
+
 **Run the `## Tooling` block locally before every push**; CI confirms a green result,
-never discovers it. **Merge a PR only once its pipeline has finished green, and only
-through the ruleset.** **Hand a green PR to the operator and merge it only on their
-word**, or on green by itself when its own issue's *Original request* records their
-waiver of the look; a waiver anywhere else holds for nothing. → kit ADR 0001, D8.
+never discovers it. **Merge a PR only once its gate is green, and only through the
+ruleset**: its pipeline finished green under `main-gate = "ci"`, `scripts/merge_gate.py`
+passed on its head under `"local"`. → kit ADR 0001, D6. **Hand a green PR to the
+operator and merge it only on their word**, kept through a rebase that leaves its own
+lines as they were, or on green by itself when its own issue's *Original request* records
+their waiver of the look; a waiver anywhere else holds for nothing. → kit ADR 0001, D8
+and D9.
 **Merge on green by itself only a PR the operator's account or Dependabot opened from a
 branch of the repository**; the operator's account is the one `gh` is signed in as, and
 a fork's, another bot's or a collaborator's PR waits for the operator.

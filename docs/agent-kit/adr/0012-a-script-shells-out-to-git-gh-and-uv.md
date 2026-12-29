@@ -1,7 +1,7 @@
 # 12. A script shells out to git, gh and uv
 
 - **Status:** Accepted
-- **Date:** 2026-12-17
+- **Date:** 2026-12-28
 
 In the context of scripts and hooks every repository that takes the kit runs, facing a
 pre-push hook that has to run the local checks, which are `uv` commands, we decided for
@@ -29,8 +29,9 @@ installed.
 
 ### D2 — The runner refuses a Tooling line whose binary is not `uv`
 
-A line naming any other binary exits `2` before anything runs. The block is then the one
-place that lists the checks, and it cannot start a binary the rule does not name.
+A line naming any other binary exits `2` before anything runs, so the runner starts `uv`
+and nothing else. Which binary a line starts through `uv run` is the block's review's to
+decide, by ADR 0026, D3.
 
 ## Rejected alternatives
 

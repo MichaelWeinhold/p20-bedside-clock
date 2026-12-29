@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   kit:
-    uses: MichaelWeinhold/agent-kit/.github/workflows/pr-bug-test.yml@77bc0658ab2fd7acb9ec2ac709aa08be9c4173c3 # v0.4.0
+    uses: MichaelWeinhold/agent-kit/.github/workflows/pr-bug-test.yml@8ae0ea3c2b1c9d04521e61be85ccc59127948204 # v0.4.5

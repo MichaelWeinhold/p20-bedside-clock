@@ -1,17 +1,20 @@
 # 1. Every change reaches `main` through its own issue, branch and green pull request
 
 - **Status:** Accepted
-- **Date:** 2026-12-27
+- **Date:** 2026-12-29
 
 In the context of a workflow kit, facing agents that rebuild a procedure from memory and
 changes that land without a request behind them, we decided for one path per change — a
 groomed issue, a dedicated branch for that issue, one-line commits by the human, a pull
-request that closes only its own issue, a green pipeline, the operator's word, waived
-only on the issue itself, and a squash merge, held by the commit guard and the ruleset —
-and against a required approval, merging on green alone, a standing waiver and pushes to
-`main`, to achieve a history in which every change traces to a request, passed the same
-checks and was seen by the operator, accepting an issue, a branch, a pipeline run and the
-operator's word or waiver for every change, a typo included.
+request that closes only its own issue, a green pipeline or local merge gate, the
+operator's word, kept through a rebase that leaves the pull request's own lines as they
+were and waived only on the issue itself, and a squash merge, held by the commit guard and
+the ruleset —
+and against a required approval, merging on green alone, a standing waiver, a word asked
+for again after every rebase and pushes to `main`, to achieve a history in which every
+change traces to a request, passed the same checks and was seen by the operator, accepting
+an issue, a branch, a pipeline or gate run and the operator's word or waiver for every
+change, a typo included.
 
 ## Context
 
@@ -23,6 +26,8 @@ operator's word or waiver for every change, a typo included.
 - **The ruleset `main` is active with no bypass actor**: it requires a pull request with
   no approval and five green checks on an up-to-date branch, and refuses deletion and
   force pushes (read with `gh api` on 2026-12-14).
+- **A taking repository may set `main-gate = "local"`**, and its ruleset on `main` then
+  requires the status `local / merge-gate` in place of the five checks (ADR 0021, D3).
 
 ## Decision
 
@@ -61,9 +66,11 @@ keyword, not on what the sentence means.
 ### D6 — `main` takes a change only as the squash or rebase merge of a green pull request
 
 A ruleset that binds everyone requires `checks / check`, `checks / secrets`,
-`closing-references`, `dependencies` and `bug-test` green on an up-to-date branch, and
-permits no direct push, force push or deletion, with no bypass for anyone. It requires no
-approval: with one maintainer, the pipeline is the review that can be required.
+`closing-references`, `dependencies` and `bug-test` green on an up-to-date branch, or the
+status `local / merge-gate` there in a repository on the local merge gate (ADR 0021, D3).
+It permits no direct push, force push or deletion, with no bypass for anyone. It requires
+no approval: with one maintainer, the pipeline or the gate is the review that can be
+required.
 
 ### D8 — The operator merges a green pull request, unless they waived the look on its own issue
 
@@ -73,6 +80,18 @@ that pull request's issue, in its *Original request*. The look is a step of the 
 not a ruleset approval, and a waiver read anywhere else — an instruction file, another
 issue, a session's memory — would let every later change skip it unseen.
 
+### D9 — The operator's word holds through a rebase that leaves the pull request's own lines as they were
+
+A session that has the operator's word to merge a pull request and finds it behind `main`
+rebases it onto `origin/main`, waits for the new head to go green and merges it without
+asking again, as often as `main` moves. The word holds while the pull request's own
+changed lines, compared with `git diff -U0 origin/main...HEAD | git patch-id --stable`
+before and after the rebase, stay the same: a clean rebase, or a conflict resolved by
+keeping both sides. A different id, or a new commit of the pull request's own, ends the
+word, and the session hands the pull request back. The operator looked at those lines; a
+rebase that leaves them as they were changes nothing they saw. The word holds only in the
+session that heard it, since nothing records it.
+
 ## Rejected alternatives
 
 | Option | Why not | Reopens if |
@@ -81,6 +100,9 @@ issue, a session's memory — would let every later change skip it unseen.
 | Merge on green by itself, always | a change reaches `main` that the operator never saw | never; the operator waives the look per change |
 | A standing waiver, written once in an instruction file | it holds for every later change, ones the operator has not yet imagined included, and a later session cannot tell which changes it was meant for | never |
 | A waiver said in the session alone | a later session, or one after `/clear`, cannot see it and either merges unseen or waits for nothing | never; the session writes it into *Original request* first |
+| Ask for the word again after every rebase | a pull request behind a busy `main` waits on the operator for a change they already saw | never |
+| Keep the word through any rebase that ends green | a conflict resolution rewrites lines the operator saw, and they reach `main` unseen | never |
+| Record the word on the pull request, for a later session | a session after `/clear` would merge on a word it never heard, about a head it never watched | the operator wants a merge carried across sessions |
 | Direct pushes to `main` for small changes | a small change skips the checks it can still break, and no guard tells small from large | never |
 | One branch for several issues | a merge then carries changes that cannot be reviewed, reverted or traced apart | never |
 | Merge commits on `main` | a branch's working commits bury the one line per change that the history is read by | a change needs its intermediate commits kept on `main` |
@@ -92,8 +114,14 @@ issue, a session's memory — would let every later change skip it unseen.
   read them.
 - **Good:** the operator sees every change before it reaches `main`, unless they waived
   the look on that change's own issue.
-- **Bad:** every change, a typo included, costs an issue, a branch and a pipeline run.
+- **Bad:** every change, a typo included, costs an issue, a branch and a pipeline or gate
+  run.
+- **Good:** a pull request the operator said to merge reaches `main` however often `main`
+  moves, with no second word.
 - **Bad:** a green pull request waits for the operator; a session cannot finish alone.
+- **Bad:** a rebase can still change how the pull request's lines behave beside `main`'s
+  new ones, and only the pipeline sees that.
+- **Bad:** a session after `/clear` asks for the word again.
 - **Bad:** a repository with many routine changes needs the waiver said on each issue.
 - **Bad:** no second person reads a change; a wrong change the operator misses merges.
 
@@ -110,3 +138,4 @@ issue, a session's memory — would let every later change skip it unseen.
   `scripts/check_instructions.py` asserts the gate's permissions.
 - D6: the ruleset `main`, as `AGENTS.md`, *How work happens here*, states it.
 - D8: `feature-lifecycle`, steps 6 and 7; `AGENTS.md`, *How work happens here*.
+- D9: `feature-lifecycle`, step 7; `AGENTS.md`, *How work happens here*.
