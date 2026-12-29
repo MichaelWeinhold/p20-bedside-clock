@@ -10,7 +10,10 @@ that order, after its `uv sync --locked`. `scripts/check_instructions.py` compar
 lists for **equality**, so add a flag on both sides or neither. → kit ADR 0005, D1.
 
 **Run every check on every pull request, and let each one fail it** — never skipped,
-marked `continue-on-error`, or conditional on the changed paths.
+marked `continue-on-error`, or conditional on the changed paths. Under
+`main-gate = "local"`, run them only on a pull request into a branch other than `main` or
+one Dependabot opened, by an `if:` on the job; `scripts/merge_gate.py` runs them on the
+rest. → kit ADR 0021, D2 and D5.
 
 ## What the job stands on is pinned
 
@@ -31,8 +34,11 @@ call rather than copy. Every repository has at least these two:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `pr.yml` | PR into `main` | The checks. This is the green light on a PR. |
-| `main.yml` | push to `main` | The checks. **It deploys only what a rule of this repository's own names**, and publishes nothing else. |
+| `pr.yml` | PR into `main` | The checks. This is the green light on a PR under `main-gate = "ci"`. |
+| `main.yml` | push to `main` | The checks. **It deploys only what a rule of this repository's own names**, and publishes nothing else. A repository on `"local"` may drop it. |
+
+Under `"local"`, give `pr.yml`'s job the same `if:` as the kit's callers, and trigger it
+on the release branch too.
 
 **Adding a check means editing `checks.yml` and the `## Tooling` block in `CLAUDE.md`, in
 the same commit.** `checks.yml` and its two entry points stay each repository's own.
@@ -54,7 +60,9 @@ the same callers, pinned to the kit's commit. → kit ADR 0013, D1.
 - **Grant permissions in the caller.** A called workflow can only lower them, so the
   reusable one declares none.
 - **Filter no caller by its base branch.** A repository that promotes `main` into a
-  branch of its own gates that pull request too, under the same check names.
+  branch of its own gates that pull request too, under the same check names. Under
+  `main-gate = "local"`, `sync` writes an `if:` on each pull-request caller's job and
+  `check` asserts it; edit none by hand. → kit ADR 0021, D5.
 - **Name every caller's job `kit`.** Each gate then reports as `kit / <its job>`, the name
   the ruleset requires.
 - **Change a shared workflow here only.** A taking repository receives it with the next

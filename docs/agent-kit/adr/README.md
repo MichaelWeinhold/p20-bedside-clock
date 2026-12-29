@@ -28,3 +28,7 @@ This file is generated from the ADRs beside it. Change an ADR, then run
 | [0021](0021-a-taking-repository-may-gate-main-by-a-local-merge-gate-whose-status-the-ruleset-requires.md) | A taking repository may gate `main` by a local merge gate whose status the ruleset requires | Accepted |
 | [0022](0022-the-kit-ships-a-core-to-every-repository-and-modules-each-repository-enables-by-an-agent-first-cli.md) | The kit ships a core to every repository, and modules each repository enables by an agent-first CLI | Accepted |
 | [0023](0023-an-agent-acts-only-on-issues-and-pull-requests-the-operators-account-or-dependabot-wrote.md) | An agent acts only on issues and pull requests the operator's account or Dependabot wrote | Accepted |
+| [0024](0024-the-kit-ships-the-two-stack-neutral-ui-guides-as-a-web-ui-module-of-pinned-copies-a-skill-names.md) | The kit ships the two stack-neutral UI guides as a web-ui module of pinned copies a skill names | Accepted |
+| [0025](0025-the-kit-ships-firebase-as-a-module-of-pinned-upstream-copies-and-three-skills-the-kit-writes.md) | The kit ships Firebase as a module of pinned upstream copies and three skills the kit writes | Accepted |
+| [0026](0026-a-check-of-another-toolchain-is-a-uv-run-line-in-the-tooling-block.md) | A check of another toolchain is a `uv run` line in the Tooling block | Accepted |
+| [0027](0027-the-kit-ships-ui-design-as-its-own-module-of-pinned-copies-and-a-skill-that-keeps-a-design-md.md) | The kit ships UI design as its own module of pinned copies and a skill that keeps a DESIGN.md | Accepted |

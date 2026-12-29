@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Final
 
-from kit_settings import PROJECT, TABLE, SettingsError, settings
+from kit_settings import LOCAL, PROJECT, TABLE, MainGate, SettingsError, settings
 
 GIT: Final = "git"
 MANIFEST: Final = "agent-kit.toml"
@@ -28,6 +28,12 @@ WORKFLOWS: Final = PurePosixPath(".github/workflows")
 DEPENDABOT: Final = PurePosixPath(".github/dependabot.yml")
 OWNER_NAME: Final = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 LOCAL_USES: Final = re.compile(r"^(\s*uses:\s*)\./(\S+?)[ \t]*$", re.MULTILINE)
+LOCAL_USE_LINE: Final = re.compile(r"^([ \t]*)uses:\s*\./")
+PULL_REQUEST: Final = re.compile(r"^\s*pull_request(?:_target)?\s*:", re.MULTILINE)
+OFF_MAIN: Final = (
+    "if: github.event.pull_request.base.ref != 'main' || "
+    "github.event.pull_request.user.login == 'dependabot[bot]'"
+)
 ECOSYSTEM: Final = re.compile(
     r"""^(\s*)(-\s+)?package-ecosystem:\s*["']?github-actions["']?\s*(?:#.*)?$"""
 )
@@ -38,6 +44,9 @@ MODULE_KEYS: Final = frozenset({"description", "ship"})
 MODULE_SKILLS: Final = PurePosixPath(".claude/skills")
 MODULE_RULES: Final = PurePosixPath(".claude/rules")
 MODULE_SCRIPTS: Final = PurePosixPath("scripts")
+MODULE_DOCS: Final = PurePosixPath("docs/agent-kit")
+SOURCES: Final = PurePosixPath("sources.toml")
+SOURCE_KEYS: Final = frozenset({"path", "repository", "commit", "sha256"})
 KIT_URL: Final = "https://github.com/{repository}.git"
 NO_PROMPT: Final = {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
 RUN: Final = "uv run python scripts/agent_kit.py"
@@ -226,6 +235,18 @@ def pinned(text: str, caller: PurePosixPath, calls: Calls, commit: str, tag: str
     return replaced
 
 
+def gated(text: str, gate: MainGate) -> str:
+    if gate != LOCAL or PULL_REQUEST.search(text) is None:
+        return text
+    lines: list[str] = []
+    for line in text.splitlines(keepends=True):
+        match = LOCAL_USE_LINE.match(line)
+        if match is not None:
+            lines.append(f"{match.group(1)}{OFF_MAIN}\n")
+        lines.append(line)
+    return "".join(lines)
+
+
 def indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
@@ -344,6 +365,13 @@ def chosen_modules(root: Path) -> tuple[str, ...]:
         raise ProblemError(str(error)) from error
 
 
+def chosen_main_gate(root: Path) -> MainGate:
+    try:
+        return settings(root).main_gate
+    except SettingsError as error:
+        raise ProblemError(str(error)) from error
+
+
 def enabled_entries(kit: Source, chosen: tuple[str, ...], label: str) -> list[Shipped]:
     declared = {module.name: module for module in modules(kit)}
     unknown = [name for name in chosen if name not in declared]
@@ -370,7 +398,9 @@ def under(path: PurePosixPath, roots: Iterable[PurePosixPath]) -> bool:
     return any(path.is_relative_to(root) for root in roots)
 
 
-def module_may_land(destination: PurePosixPath) -> bool:
+def module_may_land(destination: PurePosixPath, name: str) -> bool:
+    if destination.is_relative_to(MODULE_DOCS):
+        return destination.is_relative_to(MODULE_DOCS / name) and destination != MODULE_DOCS / name
     if destination.is_relative_to(MODULE_SKILLS):
         return len(destination.relative_to(MODULE_SKILLS).parts) > 1
     if destination.is_relative_to(MODULE_RULES):
@@ -400,11 +430,12 @@ def landing_problems(kit: Source, declared: list[Module]) -> list[str]:
     for module in declared:
         for shipped in (file for entry in module.entries for file in files_of(kit, entry)):
             lands = f"module {module.name} lands {shipped.source} on {shipped.destination}"
-            if not module_may_land(shipped.destination):
+            if not module_may_land(shipped.destination, module.name):
                 found.append(
                     f"{lands}. A module lands only in {MODULE_SKILLS}/<skill>/, as a .md in "
-                    f"{MODULE_RULES}/, or in {MODULE_SCRIPTS}/; anything else would overwrite "
-                    "a repository's own file or need a hand edit there. → kit ADR 0022, D6."
+                    f"{MODULE_RULES}/, in {MODULE_SCRIPTS}/, or in {MODULE_DOCS}/{module.name}/; "
+                    "anything else would overwrite a repository's own file or need a hand edit "
+                    "there. → kit ADR 0022, D6; kit ADR 0024, D3."
                 )
             elif under(shipped.destination, owned):
                 found.append(
@@ -416,10 +447,82 @@ def landing_problems(kit: Source, declared: list[Module]) -> list[str]:
     return found
 
 
+def source_entry(item: object, where: str) -> tuple[PurePosixPath, str]:
+    if not isinstance(item, dict) or set(item) != SOURCE_KEYS:
+        raise ProblemError(f"{where} is {item!r}, expected path, repository, commit and sha256")
+    path = relative(item["path"], f"{where} path")
+    repository, commit, hashed = item["repository"], item["commit"], item["sha256"]
+    if not isinstance(repository, str) or OWNER_NAME.match(repository) is None:
+        raise ProblemError(f"{where} repository is {repository!r}, expected owner/name")
+    if not isinstance(commit, str) or COMMIT.match(commit) is None:
+        raise ProblemError(f"{where} commit is {commit!r}, expected a full commit SHA")
+    if not isinstance(hashed, str) or DIGEST.match(hashed) is None:
+        raise ProblemError(f"{where} sha256 is {hashed!r}, expected a SHA-256")
+    return path, hashed
+
+
+def recorded(content: bytes, where: PurePosixPath) -> dict[PurePosixPath, str]:
+    loaded = parsed(content, str(where))
+    files = loaded.get("file")
+    if set(loaded) != {"file"} or not isinstance(files, list) or not files:
+        raise ProblemError(
+            f"{where} holds no [[file]] tables of path, repository, commit and sha256"
+        )
+    entries: dict[PurePosixPath, str] = {}
+    for number, item in enumerate(files, start=1):
+        path, hashed = source_entry(item, f"{where} [[file]] {number}")
+        if path in entries:
+            raise ProblemError(f"{where} names {path} twice")
+        entries[path] = hashed
+    return entries
+
+
+def copy_problems(kit: Source, module: Module) -> list[str]:
+    folder = MODULE_DOCS / module.name
+    copies = {
+        shipped.destination.relative_to(folder): shipped.source
+        for entry in module.entries
+        for shipped in files_of(kit, entry)
+        if shipped.destination.is_relative_to(folder)
+    }
+    if not copies:
+        return []
+    record = copies.pop(SOURCES, None)
+    if record is None:
+        return [
+            f"module {module.name} lands copies in {folder}/ and no {folder / SOURCES} that "
+            "records each one's repository, commit and SHA-256. → kit ADR 0024, D3."
+        ]
+    try:
+        entries = recorded(kit.read(record), record)
+    except ProblemError as error:
+        return [str(error)]
+    found: list[str] = []
+    for path, hashed in entries.items():
+        source = copies.pop(path, None)
+        if source is None:
+            found.append(f"{record} names {path}, which module {module.name} does not land")
+        elif (actual := digest(kit.read(source))) != hashed:
+            found.append(
+                f"{source} hashes to {actual}, and {record} records {hashed}. Copy it again "
+                "byte for byte at the recorded commit, or move its commit and hash together. "
+                "→ kit ADR 0024, D3 and D6."
+            )
+    found += [
+        f"module {module.name} lands {source} on {folder / path}, which {record} does not "
+        "name. Record its repository, commit and SHA-256 there. → kit ADR 0024, D3."
+        for path, source in sorted(copies.items())
+    ]
+    return found
+
+
 def module_problems(kit: Source) -> list[str]:
     declared = modules(kit)
     placed = [problem for module in declared for problem in placement_problems(kit, module)]
-    found = placed or landing_problems(kit, declared)
+    found = placed or [
+        *landing_problems(kit, declared),
+        *(problem for module in declared for problem in copy_problems(kit, module)),
+    ]
     names = {module.name for module in declared}
     homes = {path.parts[1] for path in kit.files(MODULES) if len(path.parts) > 2}
     return found + [
@@ -546,12 +649,13 @@ def install(kit: Source, target: Path, tag: str, chosen: tuple[str, ...]) -> Ins
     commit = kit.commit
     shipped = payload(kit, enabled_entries(kit, chosen, tag or commit[:12]))
     calls = calls_from(manifest_table(kit), MANIFEST)
+    gate = chosen_main_gate(target)
     contents = {entry.destination: kit.read(entry.source) for entry in shipped.files}
     for caller in calls.callers:
         if caller in contents:
             raise ProblemError(f"{MANIFEST} both ships and calls {caller}")
         text = kit.read(caller).decode("utf-8")
-        contents[caller] = pinned(text, caller, calls, commit, tag).encode()
+        contents[caller] = pinned(gated(text, gate), caller, calls, commit, tag).encode()
     destinations = {path: inside(target, path) for path in contents}
     before = read_lock(target) if (target / LOCK).exists() else None
     if refused := collisions(contents, destinations, before):
@@ -663,9 +767,21 @@ def workflow_files(root: Path) -> list[Path]:
     return sorted(path for path in directory.iterdir() if path.suffix in {".yml", ".yaml"})
 
 
+def gate_problem(caller: PurePosixPath, text: str, gate: MainGate, lock: Lock) -> str | None:
+    wanted = gate == LOCAL and PULL_REQUEST.search(text) is not None
+    if wanted == (OFF_MAIN in text):
+        return None
+    runs = "runs on every pull request into main" if wanted else "skips pull requests into main"
+    return (
+        f'{caller} {runs}, and {TABLE} main-gate is "{gate}"; run sync from {resync(lock)}. '
+        "→ kit ADR 0021, D5."
+    )
+
+
 def caller_problems(root: Path, lock: Lock) -> list[str]:
     if not lock.calls.callers:
         return []
+    gate = chosen_main_gate(root)
     uses = re.compile(rf"^\s*uses:\s*{re.escape(lock.calls.repository)}/(\S+?)@(\S+)", re.MULTILINE)
     found: list[str] = []
     for caller in lock.calls.callers:
@@ -674,8 +790,12 @@ def caller_problems(root: Path, lock: Lock) -> list[str]:
             found.append(
                 f"{caller} is missing; run sync from {resync(lock)}, never restore it by hand"
             )
-        elif uses.search(located.read_text(encoding="utf-8")) is None:
+            continue
+        text = located.read_text(encoding="utf-8")
+        if uses.search(text) is None:
             found.append(f"{caller} calls no workflow of {lock.calls.repository}; run sync")
+        elif (problem := gate_problem(caller, text, gate, lock)) is not None:
+            found.append(problem)
     for path in workflow_files(root):
         found += [
             f"{path.relative_to(root).as_posix()} calls {workflow} at {ref}, and {LOCK} is at "

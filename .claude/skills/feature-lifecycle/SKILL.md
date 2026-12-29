@@ -16,7 +16,7 @@ Keep this checklist in the session and tick each line as it happens:
 - [ ] 3. Local checks green; on a bug, the red test came first
 - [ ] 4. One-line prefixed commit, pushed
 - [ ] 5. PR open, closing references read back
-- [ ] 6. Pipeline finished and green, handed to the operator
+- [ ] 6. Pipeline or local merge gate finished green, handed to the operator
 - [ ] 7. Merged at the green commit on the operator's word, umbrella audit run, /clear asked for
 ```
 
@@ -145,9 +145,21 @@ gh pr view <n> --json closingIssuesReferences
 `pr-closes.yml` asserts this on every PR, and the ruleset requires its
 `closing-references` check; still read the references back. → kit ADR 0001, D5.
 
-## 6. The pipeline has finished and is green
+## 6. The pipeline, or the local merge gate, has finished green
 
-Note the commit the pipeline runs on, then wait for it:
+**Under `main-gate = "local"` in `[tool.agent-kit]`, run the merge gate in place of
+watching the pipeline** on a pull request into `main`; Dependabot's included, whose
+pipeline the gate reads. → kit ADR 0021, D2.
+
+```bash
+uv run python scripts/merge_gate.py <n>
+```
+
+Exit 0 means it posted `local / merge-gate` on the head it names. On exit 1, fix what it
+printed, commit, push and run it again. **Run it again after any push or edit of the
+body**, since it reads neither later.
+
+Under `"ci"`, the default, note the commit the pipeline runs on, then wait for it:
 
 ```bash
 gh pr view <n> --json headRefOid --jq .headRefOid
@@ -176,6 +188,19 @@ look at. Report it as ready for their look, never as finished. → kit ADR 0001,
 request* records their waiver of the look. A waiver in an instruction file, on another
 issue or in memory holds for nothing; a waiver said in the session goes into *Original
 request*, dated, before it counts. A push after their word is a new head: back to step 6.
+
+**Keep the operator's word through a rebase that leaves the PR's own lines as they
+were**, in the session that heard it. → kit ADR 0001, D9. When the branch is behind,
+note the id of its own lines, rebase and push as in step 6, and note the id again:
+
+```bash
+git diff -U0 origin/main...HEAD | git patch-id --stable
+```
+
+An equal id — a clean rebase, or a conflict resolved by keeping both sides — keeps the
+word: wait for the new head to go green and merge it, rebasing again as often as `main`
+moves. A different id, or a new commit of the PR's own, ends the word: hand the PR back
+as in step 6, saying what changed.
 
 **Leave the worktree, then merge from the main checkout** the commit step 6 watched go
 green, and no other:

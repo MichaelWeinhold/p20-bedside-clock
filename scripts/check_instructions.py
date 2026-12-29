@@ -6,7 +6,16 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-from agent_kit import LOCK, MANIFEST, ProblemError, Source, module_files, payload, read_lock
+from agent_kit import (
+    LOCK,
+    MANIFEST,
+    MODULE_DOCS,
+    ProblemError,
+    Source,
+    module_files,
+    payload,
+    read_lock,
+)
 from kit_settings import PROJECT, TABLE, SettingsError, settings
 
 LIMIT = 200
@@ -719,7 +728,12 @@ def citation_problems(root: Path) -> list[str]:
     if not (root / MANIFEST).is_file():
         return []
     try:
-        shipped = [*payload(Source(root)).files, *module_files(Source(root))]
+        authored = [
+            file
+            for file in module_files(Source(root))
+            if not file.destination.is_relative_to(MODULE_DOCS)
+        ]
+        shipped = [*payload(Source(root)).files, *authored]
     except ProblemError as error:
         return [str(error)]
     found: list[str] = []
